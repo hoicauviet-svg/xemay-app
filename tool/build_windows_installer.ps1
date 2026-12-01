@@ -69,8 +69,34 @@ $windowsPubspec = $windowsPubspec.Replace('  assets:', "  assets:`r`n    - asset
 try {
   [System.IO.File]::WriteAllText($pubspecPath, $windowsPubspec, [System.Text.UTF8Encoding]::new($false))
   flutter config --enable-windows-desktop
-  flutter build windows --release
-  if ($LASTEXITCODE -ne 0) { throw 'flutter build windows that bai.' }
+
+  # Plugin printing downloads pdfium from GitHub while CMake configures. CI
+  # networks often drop that request, so retry and clear the partial download.
+  $pdfiumDirs = @('pdfium-download', 'pdfium-src', 'pdfium-build')
+  $built = $false
+  for ($attempt = 1; $attempt -le 3; $attempt++) {
+    if ($attempt -gt 1) {
+      Write-Output "Thu lai build Windows lan $attempt vi tai pdfium that bai..."
+      foreach ($name in $pdfiumDirs) {
+        $path = Join-Path $root (Join-Path 'build\windows\x64' $name)
+        if (Test-Path $path) { Remove-Item $path -Recurse -Force }
+      }
+      Start-Sleep -Seconds (10 * ($attempt - 1))
+    }
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+      $buildLog = & flutter build windows --release 2>&1
+      $buildExit = $LASTEXITCODE
+    } finally {
+      $ErrorActionPreference = $previousErrorAction
+    }
+    foreach ($line in $buildLog) { Write-Output "$line" }
+    if ($buildExit -eq 0) { $built = $true; break }
+    # Loi khac pdfium thi dung ngay, khong thu lai vo ich.
+    if (($buildLog -join "`n") -notmatch 'pdfium') { break }
+  }
+  if (-not $built) { throw 'flutter build windows that bai.' }
 } finally {
   [System.IO.File]::WriteAllText($pubspecPath, $pubspec, [System.Text.UTF8Encoding]::new($false))
 }
