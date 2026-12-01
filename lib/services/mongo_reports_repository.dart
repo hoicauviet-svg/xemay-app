@@ -197,6 +197,7 @@ class MongoReportsRepository implements ReportsRepository {
         'ThuChiId',
         'IdDanhMuc',
         'TenDanhMuc',
+        'IdSanPhamNguon',
         'LyDo',
         'NgayThang',
         'ThuChi',

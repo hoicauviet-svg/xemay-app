@@ -248,6 +248,33 @@ void main() {
       'Thu khác',
     );
   });
+  test('product cost splits by whether it carries a product code', () {
+    expect(
+      CashCategory.nameFor({
+        'ThuChi': false,
+        'IdDanhMuc': 'product-cost',
+        'TenDanhMuc': 'Chi phí sản phẩm',
+        'IdSanPhamNguon': 70136,
+      }),
+      'Chi phí sản phẩm có mã',
+    );
+    expect(
+      CashCategory.nameFor({
+        'ThuChi': false,
+        'IdDanhMuc': 'product-cost',
+        'TenDanhMuc': 'Chi phí sản phẩm',
+      }),
+      'Chi phí sản phẩm không có mã',
+    );
+    expect(
+      CashCategory.nameFor({
+        'ThuChi': false,
+        'IdDanhMuc': 'product-cost',
+        'IdSanPhamNguon': '  ',
+      }),
+      'Chi phí sản phẩm không có mã',
+    );
+  });
   testWidgets('cash editor selects and saves expense category', (tester) async {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;

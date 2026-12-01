@@ -7,6 +7,10 @@ class CashCategory {
   /// chi phí sản phẩm chỉ nhập từ màn Sản phẩm.
   static const automaticIds = {'product-cost'};
   bool get automatic => automaticIds.contains(id);
+
+  static const productCostId = 'product-cost';
+  static const productCostWithCodeName = 'Chi phí sản phẩm có mã';
+  static const productCostWithoutCodeName = 'Chi phí sản phẩm không có mã';
   Map<String, dynamic> toFields() => {
     '_id': id,
     'TenDanhMuc': name,
@@ -14,7 +18,7 @@ class CashCategory {
     'HoatDong': true,
   };
   static const defaults = [
-    CashCategory('product-cost', 'Chi phí sản phẩm', false),
+    CashCategory(productCostId, 'Chi phí sản phẩm', false),
     CashCategory('customer-interest', 'Lãi khách hàng trả nợ', true),
     CashCategory('store-cost', 'Chi phí cửa hàng', false),
     CashCategory('utilities', 'Điện nước', false),
@@ -24,6 +28,13 @@ class CashCategory {
     CashCategory('other-expense', 'Chi khác', false),
   ];
   static String nameFor(Map<String, dynamic> row) {
+    // Chi phí sản phẩm tách rõ khoản gắn với sản phẩm và khoản nhập tay.
+    if (row['IdDanhMuc'] == productCostId) {
+      final code = row['IdSanPhamNguon'];
+      return code == null || '$code'.trim().isEmpty
+          ? productCostWithoutCodeName
+          : productCostWithCodeName;
+    }
     final explicit = row['TenDanhMuc'];
     if (explicit is String && explicit.isNotEmpty) return explicit;
     final reason = '${row['LyDo'] ?? ''}'.toLowerCase();
