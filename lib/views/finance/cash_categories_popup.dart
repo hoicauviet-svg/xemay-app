@@ -47,7 +47,9 @@ class _CashCategoriesPopupState extends State<CashCategoriesPopup>
 
   Future<void> _load() async {
     try {
-      final rows = await widget.repository.categories();
+      final rows = (await widget.repository.categories())
+          .where((c) => !c.automatic)
+          .toList();
       if (mounted) {
         setState(() {
           _rows = rows;

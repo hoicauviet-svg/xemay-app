@@ -1755,13 +1755,10 @@ class ReportCalculator {
         ...inPeriod('TraNoCu', 'NgayTra').map((row) => row['LaiThu']),
       ]),
       'Thu khác': sum(
-        inPeriod('ThuChiKhac', 'NgayThang')
-            .where(
-              (row) =>
-                  row['ThuChi'] == true &&
-                  row['IdDanhMuc'] != 'customer-interest',
-            )
-            .map((row) => row['SoTien']),
+        inPeriod(
+          'ThuChiKhac',
+          'NgayThang',
+        ).where((row) => row['ThuChi'] == true).map((row) => row['SoTien']),
       ),
       'Vay vốn': sum(
         inPeriod('VayVon', 'NgayVay').map((row) => row['SoTienVay']),

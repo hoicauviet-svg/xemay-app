@@ -71,7 +71,9 @@ class _FinanceEditorPopupState extends State<FinanceEditorPopup> {
           decoration: const InputDecoration(labelText: 'Danh mục'),
           isExpanded: true,
           items: [
-            for (final c in _categories.where((c) => c.income == _cash.income))
+            for (final c in _categories.where(
+              (c) => c.income == _cash.income && !c.automatic,
+            ))
               DropdownMenuItem(value: c.id, child: Text(c.name)),
           ],
           onChanged: !_editable

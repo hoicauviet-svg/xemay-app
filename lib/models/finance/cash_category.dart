@@ -2,6 +2,11 @@ class CashCategory {
   const CashCategory(this.id, this.name, this.income);
   final String id, name;
   final bool income;
+
+  /// Danh mục do ứng dụng tự sinh. Không cho chọn tay ở màn Thu chi:
+  /// chi phí sản phẩm chỉ nhập từ màn Sản phẩm.
+  static const automaticIds = {'product-cost'};
+  bool get automatic => automaticIds.contains(id);
   Map<String, dynamic> toFields() => {
     '_id': id,
     'TenDanhMuc': name,

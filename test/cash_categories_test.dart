@@ -316,4 +316,52 @@ void main() {
     expect(find.text('Thuê kho'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('cash editor does not offer the product cost category', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = FakeFinance();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: FinanceEditorPopup(loans: false, repository: repo),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('cash-type')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chi').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is DropdownButtonFormField<String>),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Chi phí sản phẩm'), findsNothing);
+    expect(find.text('Điện nước'), findsOneWidget);
+  });
+  testWidgets('category management hides the product cost category', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repo = FakeFinance();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(body: CashCategoriesPopup(repository: repo)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chi phí sản phẩm'), findsNothing);
+    expect(find.text('Điện nước'), findsOneWidget);
+  });
 }

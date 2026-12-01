@@ -189,6 +189,12 @@ class MongoFinanceRepository implements FinanceRepository {
     final existing = await _db.collection('ThuChiKhac').findOne({
       '_id': 'ThuChiKhac-$requestId',
     });
+    if (existing == null &&
+        CashCategory.automaticIds.contains(draft.categoryId)) {
+      throw const FinanceException(
+        'Chi phí sản phẩm chỉ được nhập từ màn Sản phẩm.',
+      );
+    }
     final fields = draft.toFields();
     fields['IdDanhMuc'] ??= draft.income ? 'other-income' : 'other-expense';
     fields['TenDanhMuc'] ??= draft.income ? 'Thu khác' : 'Chi khác';

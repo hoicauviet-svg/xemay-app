@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:mongo_dart/mongo_dart.dart' show ObjectId;
 import '../../models/maintenance/record_maintenance.dart';
+import '../../models/finance/cash_category.dart';
 import '../../core/formatters/money_input_formatter.dart';
 import '../widgets/editor_shell.dart';
 import 'record_recovery_button.dart';
@@ -771,7 +772,13 @@ class _RecordEditorState extends State<RecordEditor> {
                                         in _draft['_CashCategories'] as List? ??
                                             [])
                                       if (category['ThuChi'] ==
-                                          _draft['ThuChi'])
+                                              _draft['ThuChi'] &&
+                                          (category['_id'] ==
+                                                  _draft['IdDanhMuc'] ||
+                                              !CashCategory.automaticIds
+                                                  .contains(
+                                                    category['_id'],
+                                                  )))
                                         DropdownMenuItem(
                                           value: category['_id'] as String,
                                           child: Text(
