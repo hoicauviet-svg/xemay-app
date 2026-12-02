@@ -9,7 +9,7 @@ import 'package:xemay_app/core/app_version.dart';
 import 'package:xemay_app/models/updates/app_release.dart';
 import 'package:xemay_app/services/app_update_client.dart';
 import 'package:xemay_app/services/update_settings_store.dart';
-import 'package:xemay_app/views/about/about_tab.dart';
+import 'package:xemay_app/views/about/versions_tab.dart';
 import 'package:xemay_app/views/settings/settings_tab.dart';
 import 'support/fake_database_settings_repository.dart';
 
@@ -298,7 +298,7 @@ void main() {
     expect(find.widgetWithText(Tab, 'Lịch sử'), findsOneWidget);
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: AboutTab(updateController: controller)),
+        home: Scaffold(body: VersionsTab(updateController: controller)),
       ),
     );
     await tester.pumpAndSettle();

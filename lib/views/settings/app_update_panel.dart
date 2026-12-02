@@ -7,9 +7,16 @@ import '../../core/app_version.dart';
 import '../widgets/form_section.dart';
 
 class AppUpdatePanel extends StatefulWidget {
-  const AppUpdatePanel({super.key, this.controller, this.intro, this.title});
+  const AppUpdatePanel({
+    super.key,
+    this.controller,
+    this.intro,
+    this.footer,
+    this.title,
+  });
   final AppUpdateController? controller;
   final Widget? intro;
+  final Widget? footer;
   final String? title;
 
   @override
@@ -148,6 +155,10 @@ class _AppUpdatePanelState extends State<AppUpdatePanel> {
               ],
             ],
           ),
+          if (widget.footer != null) ...[
+            const SizedBox(height: 16),
+            widget.footer!,
+          ],
         ],
       ),
     );

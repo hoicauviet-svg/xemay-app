@@ -1748,12 +1748,8 @@ class ReportCalculator {
             .map((row) => row['SotienTra']),
         ...inPeriod('TraNoCu', 'NgayTra').map((row) => row['SoTienTra']),
       ]),
-      'Thu nợ - lãi': sum([
-        ...inPeriod('TraNo', 'NgayTra')
-            .where((row) => !_isSaleCreationPayment(row))
-            .map((row) => row['LaiThu']),
-        ...inPeriod('TraNoCu', 'NgayTra').map((row) => row['LaiThu']),
-      ]),
+      // Lãi thu nợ không tính riêng ở đây: mỗi khoản lãi đã có phiếu thu trong
+      // ThuChiKhac nên được cộng ở "Thu khác", tính thêm là trùng.
       'Thu khác': sum(
         inPeriod(
           'ThuChiKhac',

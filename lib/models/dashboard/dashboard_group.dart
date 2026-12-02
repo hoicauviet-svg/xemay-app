@@ -29,7 +29,7 @@ enum DashboardGroup {
   ]),
   reports('Báo cáo', [DashboardModule.reports]),
   settings('Cài đặt', [DashboardModule.settings]),
-  about('Giới thiệu', [DashboardModule.about]);
+  about('Giới thiệu', [DashboardModule.about, DashboardModule.versions]);
 
   const DashboardGroup(this.label, this.modules);
   final String label;

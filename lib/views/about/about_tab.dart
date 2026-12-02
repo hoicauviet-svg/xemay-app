@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../controllers/app_update_controller.dart';
 import '../../services/external_link_opener.dart';
-import '../settings/app_update_panel.dart';
 import '../widgets/form_section.dart';
 
 const _brandGreen = Color(0xFF176455);
@@ -10,15 +8,13 @@ const collectionUrl = 'https://hoicau.net/games';
 const supportUrl = 'https://hoicau.net/support';
 
 class AboutTab extends StatelessWidget {
-  const AboutTab({super.key, this.updateController, this.openLink});
-  final AppUpdateController? updateController;
+  const AboutTab({super.key, this.openLink});
   final Future<void> Function(String url)? openLink;
 
   @override
-  Widget build(BuildContext context) => AppUpdatePanel(
-    controller: updateController,
-    intro: _AboutIntro(onOpenLink: openLink),
-    title: 'Phiên bản & cập nhật',
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.all(24),
+    child: _AboutIntro(onOpenLink: openLink),
   );
 }
 

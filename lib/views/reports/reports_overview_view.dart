@@ -582,9 +582,7 @@ class ReportsOverviewView extends StatelessWidget {
       ('Cầm đồ', sumPair('Cầm đồ - gốc', 'Cầm đồ - lãi'), false, null),
       ('Gốc', cashflow.income['Cầm đồ - gốc'], true, null),
       ('Lãi', cashflow.income['Cầm đồ - lãi'], true, null),
-      ('Thu nợ', sumPair('Thu nợ - gốc', 'Thu nợ - lãi'), false, null),
-      ('Gốc', cashflow.income['Thu nợ - gốc'], true, null),
-      ('Lãi', cashflow.income['Thu nợ - lãi'], true, null),
+      ('Thu nợ (Gốc)', cashflow.income['Thu nợ - gốc'], false, null),
       ('Thu khác', cashflow.income['Thu khác'], false, null),
       ('Vay vốn', cashflow.income['Vay vốn'], false, null),
     ];

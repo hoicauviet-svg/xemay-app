@@ -20,6 +20,7 @@ enum DashboardModule {
   reports('Báo cáo'),
   settings('Cài đặt'),
   about('Giới thiệu'),
+  versions('Phiên bản'),
   vehicleBrands('Hãng xe');
 
   const DashboardModule(this.label);

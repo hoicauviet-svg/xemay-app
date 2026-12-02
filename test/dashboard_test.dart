@@ -2,6 +2,7 @@ import 'package:xemay_app/core/app_version.dart';
 import 'package:xemay_app/core/config/database_config.dart';
 import 'package:xemay_app/models/settings/database_settings.dart';
 import 'package:xemay_app/views/about/about_tab.dart';
+import 'package:xemay_app/views/about/versions_tab.dart';
 import 'support/fake_batch_repository.dart';
 import 'support/fake_directory_repository.dart';
 import 'support/fake_database_settings_repository.dart';
@@ -163,10 +164,20 @@ void main() {
     );
     await tester.tap(aboutTile);
     await tester.pumpAndSettle();
+    expect(find.widgetWithText(Tab, 'Giới thiệu'), findsOneWidget);
+    expect(find.widgetWithText(Tab, 'Phiên bản'), findsOneWidget);
     expect(find.byType(AboutTab), findsOneWidget);
     expect(find.text(websiteUrl), findsOneWidget);
     expect(find.text(collectionUrl), findsOneWidget);
     expect(find.text(supportUrl), findsOneWidget);
+    expect(
+      find.text('Phiên bản hiện tại: ${AppVersion.label}'),
+      findsNothing,
+    );
+
+    await tester.tap(find.widgetWithText(Tab, 'Phiên bản'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VersionsTab), findsOneWidget);
     expect(
       find.text('Phiên bản hiện tại: ${AppVersion.label}'),
       findsOneWidget,

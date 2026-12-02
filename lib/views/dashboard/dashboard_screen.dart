@@ -1,6 +1,7 @@
 import '../../models/repositories/database_settings_repository.dart';
 import '../../core/config/database_config.dart';
 import '../about/about_tab.dart';
+import '../about/versions_tab.dart';
 import '../settings/app_update_panel.dart';
 import '../settings/settings_tab.dart';
 import '../settings/cloud_sync_reminder_dialog.dart';
@@ -486,12 +487,6 @@ class _GroupTabs extends StatelessWidget {
         ),
       );
     }
-    if (group == DashboardGroup.about) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: AboutTab(),
-      );
-    }
     if (group == DashboardGroup.reports) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -573,6 +568,10 @@ class _GroupTabs extends StatelessWidget {
                       OpeningDebtTab(
                         repository: openingDebtRepositoryFactory?.call(),
                       )
+                    else if (module == DashboardModule.about)
+                      const AboutTab()
+                    else if (module == DashboardModule.versions)
+                      const VersionsTab()
                     else if (group == DashboardGroup.products)
                       ProductTab(
                         key: ValueKey(module),
