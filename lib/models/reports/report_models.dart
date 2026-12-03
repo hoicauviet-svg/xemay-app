@@ -1825,8 +1825,18 @@ class ReportCalculator {
       'Cầm đồ': sum(
         inPeriod('CamDo', 'NgayVay').map((row) => row['SoTienVay']),
       ),
-      // Chi phí sản phẩm đã được trừ trong "Lợi nhuận bán hàng" ở cột Chi phí,
-      // nên loại khỏi đây để không trừ hai lần.
+      // Chi phí sản phẩm tách riêng để thấy đủ dòng tiền ra. Khoản này đã được
+      // trừ trong "Lợi nhuận bán hàng" ở cột Chi phí nên không trừ lại vào lợi
+      // nhuận, chỉ hiển thị ở phần Chi.
+      'Chi phí sản phẩm': sum(
+        inPeriod(
+          'ThuChiKhac',
+          'NgayThang',
+        ).where(
+          (row) =>
+              row['ThuChi'] == false && row['IdDanhMuc'] == 'product-cost',
+        ).map((row) => row['SoTien']),
+      ),
       'Chi khác': sum(
         inPeriod('ThuChiKhac', 'NgayThang')
             .where(

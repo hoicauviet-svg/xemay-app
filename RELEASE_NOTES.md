@@ -1,1 +1,1 @@
-Bỏ thu lãi của khách hàng trả nợ Trong báo cáo tổng Vì đã được tính trong thu khác
+Thêm dòng Chi phí sản phẩm ở phần chi trong thu chi trong báo cáo tổng quan
