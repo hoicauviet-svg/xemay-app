@@ -217,7 +217,7 @@ void main() {
     final data = build({});
     expect(data.sections[ReportKind.sales]!.rows, isEmpty);
     expect(data.sections[ReportKind.sales]!.totals['Doanh thu'], 0);
-    expect(data.sections.length, 14);
+    expect(data.sections.length, 16);
   });
   test('Same-day vouchers remain separate with original codes and amounts', () {
     final date = DateTime.utc(2026, 1, 1);
@@ -623,6 +623,61 @@ void main() {
       final empty = ReportCalculator.filterDebtDetail(customers, 'Không khớp');
       expect(empty.rows, isEmpty);
       expect(empty.totals['Còn nợ'], 0);
+    },
+  );
+  test(
+    'Old debt and funding tabs list current positive balances with matching totals',
+    () {
+      final source = fixture();
+      source['KhachHang'] = [
+        {
+          'IdKH': 55,
+          'TenKhachHang': 'Khách A',
+          'SoDienThoai': '091111',
+          'DiaChiChiTiet': 'Nhà 1, Phường A',
+        },
+      ];
+      source['NoCu']!.first.addAll({
+        'Id': 200,
+        'IdKH': 55,
+        'TongNo': 500,
+        'SoTienDaTra': 200,
+      });
+      source['NoCu']!.add({'Id': 201, 'SoCoNo': 0});
+      source['VayVon']!.first.addAll({
+        'IdVayVon': 9,
+        'DoiTac': 'Người cho vay C',
+        'NgayVay': DateTime.utc(2026, 1, 1),
+        'SoTienVay': 1000,
+      });
+      source['VayVon']!.add({'IdVayVon': 10, 'TongConNo': 0});
+      final data = build(source);
+      final oldDebts = data.sections[ReportKind.oldDebt]!;
+      expect(oldDebts.rows.length, 1);
+      expect(oldDebts.rows.single.sublist(2, 8), [
+        'Khách A',
+        '091111',
+        'Nhà 1, Phường A',
+        500,
+        200,
+        300,
+      ]);
+      expect(
+        oldDebts.totals['Còn nợ'],
+        data.sections[ReportKind.debts]!.totals['Nợ cũ'],
+      );
+      final loans = data.sections[ReportKind.fundingDebt]!;
+      expect(loans.rows.length, 1);
+      expect(loans.rows.single.sublist(2, 6), [
+        'Người cho vay C',
+        1000,
+        600,
+        400,
+      ]);
+      expect(
+        loans.totals['Còn nợ gốc'],
+        data.sections[ReportKind.debts]!.totals['Vay vốn'],
+      );
     },
   );
   test(

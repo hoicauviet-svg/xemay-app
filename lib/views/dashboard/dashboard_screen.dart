@@ -572,10 +572,6 @@ class _GroupTabs extends StatelessWidget {
           key: ValueKey(databaseRevision),
           repository: reportsRepositoryFactory?.call(),
           onOpenProductTab: controller.openModule,
-          onOpenFundingLoans: () =>
-              controller.openModule(DashboardModule.fundingLoans),
-          onOpenOpeningDebt: () =>
-              controller.openModule(DashboardModule.openingDebt),
         ),
       );
     }

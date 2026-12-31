@@ -246,6 +246,11 @@ Future<void> main(List<String> args) async {
       'Supplier debt contact projection',
     );
     check(
+      data.sections[ReportKind.oldDebt]!.rows.isEmpty &&
+          data.sections[ReportKind.fundingDebt]!.rows.isEmpty,
+      'Settled old debt and funding stay off the current balance tabs',
+    );
+    check(
       data.sections[ReportKind.customerRepayments]!.rows.length == 1 &&
           data.sections[ReportKind.customerRepayments]!.totals['Tiền trả nợ'] ==
               100,

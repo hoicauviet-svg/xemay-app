@@ -166,7 +166,15 @@ class MongoReportsRepository implements ReportsRepository {
         'TongChiPhi',
       ]),
       _read('TonKhoPhuTung', ['IdSanPham', 'SoLuongTon', 'GiaVonThamKhao']),
-      _read('NoCu', ['Id', 'IdKH', 'SoCoNo', 'NgayHen', 'ThanhToanDangLuu']),
+      _read('NoCu', [
+        'Id',
+        'IdKH',
+        'TongNo',
+        'SoTienDaTra',
+        'SoCoNo',
+        'NgayHen',
+        'ThanhToanDangLuu',
+      ]),
       _read('VayVon', [
         'IdVayVon',
         'DoiTac',

@@ -24,13 +24,10 @@ class ReportsView extends StatefulWidget {
     this.repository,
     this.initialKind = ReportKind.overview,
     this.exportReport,
-    this.onOpenFundingLoans,
-    this.onOpenOpeningDebt,
     this.onOpenProductTab,
   });
   final ReportsRepository? repository;
   final ReportKind initialKind;
-  final VoidCallback? onOpenFundingLoans, onOpenOpeningDebt;
   final ValueChanged<DashboardModule>? onOpenProductTab;
   final Future<bool> Function(ReportKind, ReportSection, ReportRange, DateTime)?
   exportReport;
@@ -56,6 +53,8 @@ class _ReportsViewState extends State<ReportsView>
             kind != ReportKind.pawnCollections &&
             kind != ReportKind.customerDebt &&
             kind != ReportKind.supplierDebt &&
+            kind != ReportKind.oldDebt &&
+            kind != ReportKind.fundingDebt &&
             kind != ReportKind.supplierRepayments &&
             kind != ReportKind.oldDebtRepayments &&
             kind != ReportKind.fundingRepayments,
@@ -182,6 +181,8 @@ class _ReportsViewState extends State<ReportsView>
     ReportKind.debts,
     ReportKind.customerDebt,
     ReportKind.supplierDebt,
+    ReportKind.oldDebt,
+    ReportKind.fundingDebt,
     ReportKind.pawn,
     ReportKind.pawnDebt,
     ReportKind.pawnCollections,
@@ -300,6 +301,26 @@ class _ReportsViewState extends State<ReportsView>
                                 child: Center(
                                   widthFactor: 1,
                                   child: Text('Nợ nhà cung cấp'),
+                                ),
+                              ),
+                            ),
+                            ButtonSegment(
+                              value: ReportKind.oldDebt,
+                              label: SizedBox(
+                                height: 48,
+                                child: Center(
+                                  widthFactor: 1,
+                                  child: Text('Nợ cũ'),
+                                ),
+                              ),
+                            ),
+                            ButtonSegment(
+                              value: ReportKind.fundingDebt,
+                              label: SizedBox(
+                                height: 48,
+                                child: Center(
+                                  widthFactor: 1,
+                                  child: Text('Vay vốn'),
                                 ),
                               ),
                             ),
@@ -585,6 +606,8 @@ class _ReportsViewState extends State<ReportsView>
             ReportKind.debts,
             ReportKind.customerDebt,
             ReportKind.supplierDebt,
+            ReportKind.oldDebt,
+            ReportKind.fundingDebt,
           ].contains(target);
           if (debtTarget) {
             _debtMode = target;
@@ -828,6 +851,8 @@ class _ReportsViewState extends State<ReportsView>
                       kind == ReportKind.pawnDebt ||
                       kind == ReportKind.customerDebt ||
                       kind == ReportKind.supplierDebt ||
+                      kind == ReportKind.oldDebt ||
+                      kind == ReportKind.fundingDebt ||
                       _repaymentReport(kind),
                   fitWidth: true,
                   columnWidths: [for (final group in groups) group.width],
@@ -908,14 +933,26 @@ class _ReportsViewState extends State<ReportsView>
         ];
       }
       return [
-        _ReportGroup(
-          kind == ReportKind.customerDebt ? 'Đơn bán' : 'Lô nhập',
-          180,
-          [0, 1],
-        ),
+        _ReportGroup('Lô nhập', 180, [0, 1]),
         _ReportGroup('Nhà cung cấp', 350, [2, 3, 4]),
         _ReportGroup('Thanh toán', 260, [5, 6, 7]),
         _ReportGroup('Ngày hẹn / Quá hạn', 210, [8, 9]),
+      ];
+    }
+    if (kind == ReportKind.oldDebt) {
+      return [
+        _ReportGroup('Khoản nợ', 180, [0, 1]),
+        _ReportGroup('Khách hàng', 350, [2, 3, 4]),
+        _ReportGroup('Thanh toán', 260, [5, 6, 7]),
+        _ReportGroup('Quá hạn', 120, [8]),
+      ];
+    }
+    if (kind == ReportKind.fundingDebt) {
+      return [
+        _ReportGroup('Khoản vay', 180, [0, 1]),
+        _ReportGroup('Đối tác cho vay', 220, [2]),
+        _ReportGroup('Thanh toán', 280, [3, 4, 5]),
+        _ReportGroup('Ngày hẹn / Quá hạn', 210, [6, 7]),
       ];
     }
     if (kind != ReportKind.sales) {
@@ -985,8 +1022,8 @@ class _ReportsViewState extends State<ReportsView>
     }
     if (kind != ReportKind.debts) return null;
     return switch (row.first) {
-      'Vay vốn' => widget.onOpenFundingLoans,
-      'Nợ cũ' => widget.onOpenOpeningDebt,
+      'Vay vốn' => () => setState(() => _debtMode = ReportKind.fundingDebt),
+      'Nợ cũ' => () => setState(() => _debtMode = ReportKind.oldDebt),
       'Khách nợ bán hàng' => () => setState(
         () => _debtMode = ReportKind.customerDebt,
       ),

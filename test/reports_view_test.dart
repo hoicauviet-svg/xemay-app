@@ -493,95 +493,129 @@ void main() {
     expect(find.text('Khoản chi B'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
-  testWidgets(
-    'Detailed customer and supplier debt tabs export current balances without search',
-    (t) async {
-      t.view.physicalSize = const Size(1400, 1000);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.resetPhysicalSize);
-      addTearDown(t.view.resetDevicePixelRatio);
-      final repo = FakeReportsRepository();
-      repo.source = {
-        'HoaDonBan': [
-          {
-            'IdHoaDon': 1,
-            'IdKH': 1,
-            'NgayMua': DateTime(2024, 1, 1),
-            'TongThanhToan': 1000000,
-          },
-        ],
-        'KhachHang': [
-          {
-            'IdKH': 1,
-            'TenKhachHang': 'Khách A',
-            'SoDienThoai': '091111',
-            'DiaChiChiTiet': 'Địa chỉ A',
-          },
-        ],
-        'SoNo': [
-          {'IdHoaDon': 1, 'SoTienDaTra': 700000, 'SoTienConNo': 300000},
-        ],
-        'NhapHang': [
-          {
-            'IdNhapHang': 10,
-            'NgayNhap': DateTime(2024, 1, 1),
-            'IdDoiTac': 'p1',
-            'SoTien': 2000000,
-            'SoTienDaTra': 1200000,
-            'SoTienConNo': 800000,
-          },
-        ],
-        'DoiTac': [
-          {
-            '_id': 'p1',
-            'TenDoiTac': 'Nhà cung cấp B',
-            'SoDienThoai': '092222',
-            'DiaChi': 'Địa chỉ B',
-          },
-        ],
-      };
-      ReportKind? exportedKind;
-      ReportSection? exported;
-      await t.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: ReportsView(
-              initialKind: ReportKind.sales,
-              repository: repo,
-              exportReport: (kind, section, range, time) async {
-                exportedKind = kind;
-                exported = section;
-                return true;
-              },
-            ),
+  testWidgets('Detailed debt tabs export current balances without search', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1400, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final repo = FakeReportsRepository();
+    repo.source = {
+      'HoaDonBan': [
+        {
+          'IdHoaDon': 1,
+          'IdKH': 1,
+          'NgayMua': DateTime(2024, 1, 1),
+          'TongThanhToan': 1000000,
+        },
+      ],
+      'KhachHang': [
+        {
+          'IdKH': 1,
+          'TenKhachHang': 'Khách A',
+          'SoDienThoai': '091111',
+          'DiaChiChiTiet': 'Địa chỉ A',
+        },
+      ],
+      'SoNo': [
+        {'IdHoaDon': 1, 'SoTienDaTra': 700000, 'SoTienConNo': 300000},
+      ],
+      'NhapHang': [
+        {
+          'IdNhapHang': 10,
+          'NgayNhap': DateTime(2024, 1, 1),
+          'IdDoiTac': 'p1',
+          'SoTien': 2000000,
+          'SoTienDaTra': 1200000,
+          'SoTienConNo': 800000,
+        },
+      ],
+      'DoiTac': [
+        {
+          '_id': 'p1',
+          'TenDoiTac': 'Nhà cung cấp B',
+          'SoDienThoai': '092222',
+          'DiaChi': 'Địa chỉ B',
+        },
+      ],
+      'NoCu': [
+        {
+          'Id': 20,
+          'IdKH': 1,
+          'TongNo': 500000,
+          'SoTienDaTra': 200000,
+          'SoCoNo': 300000,
+        },
+      ],
+      'VayVon': [
+        {
+          'IdVayVon': 30,
+          'DoiTac': 'Người cho vay C',
+          'NgayVay': DateTime(2024, 1, 1),
+          'SoTienVay': 1000000,
+          'TongConNo': 400000,
+        },
+      ],
+    };
+    ReportKind? exportedKind;
+    ReportSection? exported;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReportsView(
+            initialKind: ReportKind.sales,
+            repository: repo,
+            exportReport: (kind, section, range, time) async {
+              exportedKind = kind;
+              exported = section;
+              return true;
+            },
           ),
         ),
-      );
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(Tab, 'Công nợ'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Khách nợ bán hàng'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('Khách A'), findsOneWidget);
-      expect(find.byKey(const ValueKey('report-date-range')), findsNothing);
-      expect(find.byKey(const ValueKey('report-debt-search')), findsNothing);
-      await t.tap(find.byKey(const ValueKey('report-export-excel')));
-      await t.pumpAndSettle();
-      expect(exportedKind, ReportKind.customerDebt);
-      expect(exported?.totals['Còn nợ'], 300000);
-      await t.tap(find.text('Nợ nhà cung cấp'));
-      await t.pumpAndSettle();
-      expect(find.textContaining('Nhà cung cấp B'), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('report-export-excel')));
-      await t.pumpAndSettle();
-      expect(exportedKind, ReportKind.supplierDebt);
-      expect(exported?.rows.single[0], 10);
-      expect(exported?.totals['Còn nợ'], 800000);
-      t.view.physicalSize = const Size(420, 1000);
-      await t.pumpAndSettle();
-      expect(t.takeException(), isNull);
-    },
-  );
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(Tab, 'Công nợ'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Khách nợ bán hàng'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Khách A'), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-date-range')), findsNothing);
+    expect(find.byKey(const ValueKey('report-debt-search')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('report-export-excel')));
+    await t.pumpAndSettle();
+    expect(exportedKind, ReportKind.customerDebt);
+    expect(exported?.totals['Còn nợ'], 300000);
+    await t.tap(find.text('Nợ nhà cung cấp'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Nhà cung cấp B'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('report-export-excel')));
+    await t.pumpAndSettle();
+    expect(exportedKind, ReportKind.supplierDebt);
+    expect(exported?.rows.single[0], 10);
+    expect(exported?.totals['Còn nợ'], 800000);
+    await t.tap(find.text('Nợ cũ'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Khách A'), findsOneWidget);
+    expect(find.byKey(const ValueKey('report-date-range')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('report-export-excel')));
+    await t.pumpAndSettle();
+    expect(exportedKind, ReportKind.oldDebt);
+    expect(exported?.rows.single[0], 20);
+    expect(exported?.totals['Còn nợ'], 300000);
+    await t.tap(find.text('Vay vốn'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Người cho vay C'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('report-export-excel')));
+    await t.pumpAndSettle();
+    expect(exportedKind, ReportKind.fundingDebt);
+    expect(exported?.rows.single[0], 30);
+    expect(exported?.totals['Còn nợ gốc'], 400000);
+    t.view.physicalSize = const Size(420, 1000);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
   testWidgets(
     'Repayment parent tab switches four reports and exports each independently',
     (t) async {

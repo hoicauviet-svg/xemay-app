@@ -38,6 +38,8 @@ enum ReportKind {
   pawnCollections('Thu nợ cầm đồ'),
   customerDebt('Khách hàng nợ'),
   supplierDebt('Nợ nhà cung cấp'),
+  oldDebt('Nợ cũ'),
+  fundingDebt('Vay vốn'),
   customerRepayments('Khách hàng trả nợ'),
   supplierRepayments('Trả nợ nhà cung cấp'),
   oldDebtRepayments('Khách trả nợ cũ'),
@@ -50,7 +52,9 @@ enum ReportKind {
       this == debts ||
       this == pawnDebt ||
       this == customerDebt ||
-      this == supplierDebt;
+      this == supplierDebt ||
+      this == oldDebt ||
+      this == fundingDebt;
 }
 
 enum ReportProductGroup {
@@ -1050,6 +1054,39 @@ class ReportCalculator {
         overdueDays(batch['NgayHen']),
       ]);
     }
+    final oldDebtRows = <List<dynamic>>[];
+    for (final debt in table('NoCu')) {
+      final due = _number(debt['SoCoNo']);
+      if (due == null || due <= 0) continue;
+      final customer = customers['${debt['IdKH']}'];
+      oldDebtRows.add([
+        debt['Id'],
+        debt['NgayHen'],
+        customer?['TenKhachHang'],
+        customer?['SoDienThoai'],
+        address(customer),
+        debt['TongNo'],
+        debt['SoTienDaTra'],
+        due,
+        overdueDays(debt['NgayHen']),
+      ]);
+    }
+    final fundingDebtRows = <List<dynamic>>[];
+    for (final loan in table('VayVon')) {
+      final due = _number(loan['TongConNo']);
+      if (due == null || due <= 0) continue;
+      final original = _number(loan['SoTienVay']);
+      fundingDebtRows.add([
+        loan['IdVayVon'],
+        loan['NgayVay'],
+        loan['DoiTac'],
+        loan['SoTienVay'],
+        original == null ? null : original - due,
+        due,
+        loan['NgayHen'],
+        overdueDays(loan['NgayHen']),
+      ]);
+    }
     final pawnPrincipal = <dynamic, List<dynamic>>{};
     for (final p in table('TraNoCamDo')) {
       pawnPrincipal.putIfAbsent(p['IdCamDo'], () => []).add(p['TienGoc']);
@@ -1384,6 +1421,49 @@ class ReportCalculator {
         },
         notes: const [
           'Các lô hàng còn nợ nhà cung cấp tại thời điểm cập nhật.',
+        ],
+      ),
+      ReportKind.oldDebt: ReportSection(
+        columns: const [
+          ReportColumn('Mã', width: 90),
+          ReportColumn('Ngày hẹn', width: 110),
+          ReportColumn('Khách hàng', width: 190),
+          ReportColumn('Số điện thoại'),
+          ReportColumn('Địa chỉ', width: 220),
+          ReportColumn('Tổng nợ', money: true),
+          ReportColumn('Đã trả', money: true),
+          ReportColumn('Còn nợ', money: true),
+          ReportColumn('Quá hạn (ngày)', width: 90),
+        ],
+        rows: _sortVouchers(oldDebtRows),
+        totals: {
+          'Tổng nợ': _sumValues(oldDebtRows.map((r) => r[5])),
+          'Đã trả': _sumValues(oldDebtRows.map((r) => r[6])),
+          'Còn nợ': _sumValues(oldDebtRows.map((r) => r[7])),
+        },
+        notes: const [
+          'Các khoản nợ cũ còn nợ tại thời điểm cập nhật, không gồm lãi dự tính.',
+        ],
+      ),
+      ReportKind.fundingDebt: ReportSection(
+        columns: const [
+          ReportColumn('Mã', width: 90),
+          ReportColumn('Ngày vay', width: 110),
+          ReportColumn('Đối tác cho vay', width: 220),
+          ReportColumn('Số tiền vay', money: true),
+          ReportColumn('Đã trả gốc', money: true),
+          ReportColumn('Còn nợ gốc', money: true),
+          ReportColumn('Ngày hẹn', width: 110),
+          ReportColumn('Quá hạn (ngày)', width: 90),
+        ],
+        rows: _sortVouchers(fundingDebtRows),
+        totals: {
+          'Số tiền vay': _sumValues(fundingDebtRows.map((r) => r[3])),
+          'Đã trả gốc': _sumValues(fundingDebtRows.map((r) => r[4])),
+          'Còn nợ gốc': _sumValues(fundingDebtRows.map((r) => r[5])),
+        },
+        notes: const [
+          'Các khoản vay vốn còn nợ gốc tại thời điểm cập nhật, không gồm lãi dự tính.',
         ],
       ),
       ReportKind.customerRepayments: payments(
@@ -1829,20 +1909,18 @@ class ReportCalculator {
       // trừ trong "Lợi nhuận bán hàng" ở cột Chi phí nên không trừ lại vào lợi
       // nhuận, chỉ hiển thị ở phần Chi.
       'Chi phí sản phẩm': sum(
-        inPeriod(
-          'ThuChiKhac',
-          'NgayThang',
-        ).where(
-          (row) =>
-              row['ThuChi'] == false && row['IdDanhMuc'] == 'product-cost',
-        ).map((row) => row['SoTien']),
+        inPeriod('ThuChiKhac', 'NgayThang')
+            .where(
+              (row) =>
+                  row['ThuChi'] == false && row['IdDanhMuc'] == 'product-cost',
+            )
+            .map((row) => row['SoTien']),
       ),
       'Chi khác': sum(
         inPeriod('ThuChiKhac', 'NgayThang')
             .where(
               (row) =>
-                  row['ThuChi'] == false &&
-                  row['IdDanhMuc'] != 'product-cost',
+                  row['ThuChi'] == false && row['IdDanhMuc'] != 'product-cost',
             )
             .map((row) => row['SoTien']),
       ),
