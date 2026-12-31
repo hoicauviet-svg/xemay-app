@@ -222,13 +222,14 @@ class _BatchListViewState extends State<BatchListView> {
     return ScrollableDataTable(
       fixedHeader: true,
       fitWidth: true,
-      columnWidths: const [90, 130, 200, 260, 110, 140, 140],
+      columnWidths: const [90, 130, 180, 220, 130, 130, 140, 140],
       columns: const [
         DataColumn(label: Text('MÃ LÔ')),
         DataColumn(label: Text('NGÀY NHẬP')),
         DataColumn(label: Text('VẬN CHUYỂN')),
         DataColumn(label: Text('ĐỐI TÁC / NHÀ CUNG CẤP')),
-        DataColumn(label: Text('SỐ LƯỢNG')),
+        DataColumn(label: Text('SL KHAI BÁO')),
+        DataColumn(label: Text('SL ĐÃ NHẬP')),
         DataColumn(label: Text('TỔNG TIỀN')),
         DataColumn(label: Text('CÒN NỢ')),
       ],
@@ -263,6 +264,13 @@ class _BatchListViewState extends State<BatchListView> {
               DataCell(Text(batch.origin.isEmpty ? '—' : batch.origin)),
               DataCell(
                 Text(batch.quantity == null ? '—' : quantity(batch.quantity!)),
+              ),
+              DataCell(
+                Text(
+                  batch.enteredQuantity == null
+                      ? '—'
+                      : quantity(batch.enteredQuantity!),
+                ),
               ),
               DataCell(Text(money(batch.total))),
               DataCell(Text(money(batch.remaining))),

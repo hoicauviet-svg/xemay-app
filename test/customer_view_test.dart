@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xemay_app/app.dart';
 import 'support/fake_customer_repository.dart';
+import 'support/fake_auth_repository.dart';
+import 'support/open_store_app.dart';
 
 void main() {
   testWidgets(
@@ -15,10 +17,12 @@ void main() {
       final repository = FakeCustomerRepository();
       await tester.pumpWidget(
         StoreApp(
+          authRepositoryFactory: FakeAuthRepository.signedInAdmin,
           salesRepositoryFactory: FakeSalesRepository.new,
           customerRepositoryFactory: () => repository,
         ),
       );
+      await openStoreApp(tester);
       await tester.tap(find.text('Khách hàng').first);
       await tester.pumpAndSettle();
       expect(find.text('Thôn 1, Xã kiểm thử'), findsOneWidget);

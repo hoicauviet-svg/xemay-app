@@ -53,12 +53,15 @@ class _Repository extends OrderRepository {
     paid += amount;
     due -= amount;
     history.add({
+      '_id': 'order-payment-$requestId',
       'IdTraNo': 9,
       'NgayTra': date,
       'SotienTra': amount,
       'SoCoNo': due,
-      'LaiThu': 0,
+      'SoTienLai': interest ?? 0,
+      'LaiThu': interest ?? 0,
       'GhiChu': notes,
+      'NgayHenSauTra': nextAppointment,
     });
   }
 
@@ -209,10 +212,18 @@ void main() {
       expect(find.text('90.000 đ'), findsOneWidget);
       expect(find.text('60.000 đ'), findsOneWidget);
       await tester.tap(find.text('Lưu thanh toán'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(repo.saves, 1);
       expect(repo.due, 60000);
       expect(find.text('Thanh toán thành công'), findsOneWidget);
+      expect(find.text('PHIẾU THU NỢ #9'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('print-collection-receipt')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Đóng'));
+      await tester.pumpAndSettle();
       expect(find.text('Thu tiền thử'), findsOneWidget);
       expect(find.text('60.000 đ'), findsOneWidget);
       await tester.tap(find.widgetWithText(Tab, 'Thông tin'));

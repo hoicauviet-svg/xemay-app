@@ -8,6 +8,8 @@ class GoodsReceiptController extends ChangeNotifier {
   GoodsReceiptController(
     this.type, {
     this.targetBatchId,
+    this.existingDeclaredQuantity,
+    this.existingEnteredQuantity,
     this.directoryRepository,
   }) {
     _single = [ReceiptLineDraft(_nextId++)];
@@ -53,6 +55,9 @@ class GoodsReceiptController extends ChangeNotifier {
   }
 
   final int? targetBatchId;
+  final int? existingDeclaredQuantity;
+  final int? existingEnteredQuantity;
+  int? _raisedDeclaredQuantity;
   ReceiptMode _mode = ReceiptMode.single;
   int _nextId = 1;
   late final List<ReceiptLineDraft> _single, _batch;
@@ -100,10 +105,75 @@ class GoodsReceiptController extends ChangeNotifier {
   int get batchTotal => int.tryParse(batch.totalAmount) ?? 0;
   int get batchPaid => int.tryParse(batch.paidAmount) ?? 0;
   int get batchRemaining => batchTotal - batchPaid;
-  bool get canAddLine =>
-      _mode == ReceiptMode.batch &&
-      _batchConfirmed &&
-      (!type.isVehicle || _batch.length < batchQuantity);
+  bool get canAddLine => _mode == ReceiptMode.batch && _batchConfirmed;
+
+  bool get tracksLotQuantity =>
+      targetBatchId != null || _mode == ReceiptMode.batch;
+
+  int get declaredLotQuantity {
+    if (_raisedDeclaredQuantity != null) return _raisedDeclaredQuantity!;
+    if (targetBatchId != null) return existingDeclaredQuantity ?? 0;
+    return batchQuantity;
+  }
+
+  int get pendingLotQuantity {
+    if (targetBatchId == null) return totalQuantity;
+    return _single
+        .where((line) => !_blankLine(line))
+        .fold(0, (sum, line) => sum + quantityOf(line));
+  }
+
+  int get enteredLotQuantity {
+    final already = targetBatchId != null ? (existingEnteredQuantity ?? 0) : 0;
+    return already + pendingLotQuantity;
+  }
+
+  bool get quantityExceedsDeclared =>
+      tracksLotQuantity &&
+      hasDetailLines &&
+      enteredLotQuantity > declaredLotQuantity;
+
+  void acceptEnteredQuantity() {
+    if (!quantityExceedsDeclared) return;
+    _raisedDeclaredQuantity = enteredLotQuantity;
+    if (targetBatchId == null && _mode == ReceiptMode.batch) {
+      batch.quantity = '$_raisedDeclaredQuantity';
+    }
+    notifyListeners();
+  }
+
+  List<String> localDuplicateWarnings() {
+    if (type != ReceiptProductType.newVehicle) return const [];
+    final frames = <String>{}, engines = <String>{};
+    final warnings = <String>[];
+    for (final line in _detailLines) {
+      final frame = line.frameNumber.trim().toUpperCase();
+      final engine = line.engineNumber.trim().toUpperCase();
+      if (frame.isNotEmpty && !frames.add(frame)) {
+        warnings.add(
+          'Số khung ${line.frameNumber.trim()} bị trùng trong phiếu nhập.',
+        );
+      }
+      if (engine.isNotEmpty && !engines.add(engine)) {
+        warnings.add(
+          'Số máy ${line.engineNumber.trim()} bị trùng trong phiếu nhập.',
+        );
+      }
+    }
+    return warnings;
+  }
+
+  Iterable<String> get enteredFrames => type == ReceiptProductType.newVehicle
+      ? _detailLines
+            .map((line) => line.frameNumber.trim())
+            .where((value) => value.isNotEmpty)
+      : const [];
+
+  Iterable<String> get enteredEngines => type == ReceiptProductType.newVehicle
+      ? _detailLines
+            .map((line) => line.engineNumber.trim())
+            .where((value) => value.isNotEmpty)
+      : const [];
 
   ReceiptMode get mode => _mode;
   List<ReceiptLineDraft> get lines =>
@@ -274,11 +344,7 @@ class GoodsReceiptController extends ChangeNotifier {
       if (!_batchConfirmed) {
         return 'Vui lòng hoàn tất thông tin lô trước khi thêm sản phẩm.';
       }
-      if (totalQuantity > batchQuantity) {
-        return 'Số lượng sản phẩm vượt số lượng đã khai báo của lô.';
-      }
     }
-    final frames = <String>{}, engines = <String>{};
     for (final line in _detailLines) {
       if (line.name.trim().isEmpty) {
         return 'Vui lòng nhập tên cho từng dòng hàng.';
@@ -303,16 +369,6 @@ class GoodsReceiptController extends ChangeNotifier {
       }
       if (!type.isVehicle && line.unit.trim().isEmpty) {
         return 'Vui lòng nhập đơn vị tính.';
-      }
-      if (type == ReceiptProductType.newVehicle) {
-        final frame = line.frameNumber.trim().toUpperCase();
-        final engine = line.engineNumber.trim().toUpperCase();
-        if (frame.isNotEmpty && !frames.add(frame)) {
-          return 'Số khung bị trùng trong phiếu nhập.';
-        }
-        if (engine.isNotEmpty && !engines.add(engine)) {
-          return 'Số máy bị trùng trong phiếu nhập.';
-        }
       }
     }
     return null;
@@ -341,6 +397,7 @@ class GoodsReceiptController extends ChangeNotifier {
       date: date,
       partner: mode == ReceiptMode.batch ? batch.origin.trim() : partner.trim(),
       batchInfo: mode == ReceiptMode.batch ? batchInfo : null,
+      declaredQuantity: targetBatchId != null ? _raisedDeclaredQuantity : null,
       notes: notes.trim(),
       lines: [
         for (final line in detailLines)

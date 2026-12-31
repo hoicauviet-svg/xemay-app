@@ -10,6 +10,8 @@ import 'support/fake_reports_repository.dart';
 import 'support/fake_sales_repository.dart';
 import 'support/fake_inventory_repository.dart';
 import 'support/fake_service_repository.dart';
+import 'support/fake_auth_repository.dart';
+import 'support/open_store_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xemay_app/app.dart';
@@ -30,6 +32,7 @@ void main() {
       );
     await tester.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         databaseSettingsRepositoryFactory: () => repo,
         salesRepositoryFactory: FakeSalesRepository.new,
         inventoryRepositoryFactory: FakeInventoryRepository.new,
@@ -37,8 +40,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Đã đến lúc đồng bộ dữ liệu'), findsOneWidget);
-    await tester.tap(find.text('Mở đồng bộ cloud'));
+    expect(find.text('Nhắc việc hằng ngày'), findsOneWidget);
+    await tester.tap(find.text('Mở cài đặt'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('settings-cloud-uri')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -54,6 +57,7 @@ void main() {
     final instances = <FakeInventoryRepository>[];
     await tester.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         databaseSettingsRepositoryFactory: FakeDatabaseSettingsRepository.new,
         salesRepositoryFactory: FakeSalesRepository.new,
         inventoryRepositoryFactory: () {
@@ -63,7 +67,7 @@ void main() {
         },
       ),
     );
-    await tester.pumpAndSettle();
+    await openStoreApp(tester);
     await tester.tap(find.text('Sản phẩm').first);
     await tester.pumpAndSettle();
     final first = instances.first;
@@ -85,6 +89,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         StoreApp(
+          authRepositoryFactory: FakeAuthRepository.signedInAdmin,
           databaseSettingsRepositoryFactory: FakeDatabaseSettingsRepository.new,
           reportsRepositoryFactory: FakeReportsRepository.new,
           salesRepositoryFactory: FakeSalesRepository.new,
@@ -92,7 +97,7 @@ void main() {
           serviceRepositoryFactory: FakeServiceRepository.new,
         ),
       );
-      await tester.pumpAndSettle();
+      await openStoreApp(tester);
       expect(find.byTooltip('Mở bán hàng'), findsOneWidget);
       expect(find.widgetWithText(Tab, 'Bán hàng'), findsOneWidget);
       expect(find.text('Tổng quan'), findsNothing);
@@ -147,13 +152,14 @@ void main() {
       );
     await tester.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         databaseSettingsRepositoryFactory: () => settingsRepository,
         salesRepositoryFactory: FakeSalesRepository.new,
         inventoryRepositoryFactory: FakeInventoryRepository.new,
         serviceRepositoryFactory: FakeServiceRepository.new,
       ),
     );
-    await tester.pumpAndSettle();
+    await openStoreApp(tester);
     final settingsTile = find.text('Cài đặt').first;
     final aboutTile = find.text('Giới thiệu').first;
     expect(settingsTile, findsOneWidget);
@@ -170,10 +176,7 @@ void main() {
     expect(find.text(websiteUrl), findsOneWidget);
     expect(find.text(collectionUrl), findsOneWidget);
     expect(find.text(supportUrl), findsOneWidget);
-    expect(
-      find.text('Phiên bản hiện tại: ${AppVersion.label}'),
-      findsNothing,
-    );
+    expect(find.text('Phiên bản hiện tại: ${AppVersion.label}'), findsNothing);
 
     await tester.tap(find.widgetWithText(Tab, 'Phiên bản'));
     await tester.pumpAndSettle();
@@ -194,6 +197,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         databaseSettingsRepositoryFactory: FakeDatabaseSettingsRepository.new,
         salesRepositoryFactory: FakeSalesRepository.new,
         inventoryRepositoryFactory: FakeInventoryRepository.new,
@@ -202,7 +206,7 @@ void main() {
         batchRepositoryFactory: FakeBatchRepository.new,
       ),
     );
-    await tester.pumpAndSettle();
+    await openStoreApp(tester);
     await tester.tap(find.text('Nhập hàng'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(Tab, 'Nhập xe mới'), findsOneWidget);
@@ -263,13 +267,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         databaseSettingsRepositoryFactory: FakeDatabaseSettingsRepository.new,
         salesRepositoryFactory: FakeSalesRepository.new,
         inventoryRepositoryFactory: FakeInventoryRepository.new,
         serviceRepositoryFactory: FakeServiceRepository.new,
       ),
     );
-    await tester.pumpAndSettle();
+    await openStoreApp(tester);
     await tester.tap(find.byTooltip('Mở bán hàng'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(Tab, 'Bán hàng'), findsOneWidget);

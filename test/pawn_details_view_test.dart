@@ -46,7 +46,11 @@ class _Repository extends PawnRepository {
     required String requestId,
   }) async {
     saved = payment;
-    payments.add({'IdTraNoCamDo': 10, ...payment.toFields()});
+    payments.add({
+      '_id': 'pawn-payment-$requestId',
+      'IdTraNoCamDo': 10,
+      ...payment.toFields(),
+    });
   }
 
   @override
@@ -250,11 +254,19 @@ void main() {
         '100000',
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Thanh toán'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(repo.saved!.principal, 1000000);
       expect(repo.saved!.interest, expectedInterest);
       expect(repo.saved!.collectedInterest, 100000);
       expect(find.text('Thanh toán thành công'), findsOneWidget);
+      expect(find.text('PHIẾU THU CẦM ĐỒ #10'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('print-collection-receipt')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Đóng'));
+      await tester.pumpAndSettle();
 
       expect(find.text('100.000 đ'), findsOneWidget);
       await tester.tap(find.widgetWithText(Tab, 'Thông tin'));

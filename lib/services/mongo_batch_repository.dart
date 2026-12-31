@@ -83,7 +83,60 @@ class MongoBatchRepository implements BatchRepository {
           limit: pageSize,
         )
         .toList();
-    return BatchPage(rows.map(ReceiptBatch.fromMap).toList(), total);
+    final batches = rows.map(ReceiptBatch.fromMap).toList();
+    final entered = await _enteredQuantities(type, [
+      for (final batch in batches) batch.id,
+    ]);
+    return BatchPage([
+      for (final batch in batches)
+        batch.withEnteredQuantity(entered[batch.id] ?? 0),
+    ], total);
+  }
+
+  Future<Map<int, int>> _enteredQuantities(
+    ReceiptProductType type,
+    List<int> ids,
+  ) async {
+    final totals = {for (final id in ids) id: 0};
+    if (ids.isEmpty) return totals;
+    final lines = await _db.collection('ChiTietNhapHang').find({
+      'IdNhapHang': {r'$in': ids},
+    }).toList();
+    for (final line in lines) {
+      final id = (line['IdNhapHang'] as num?)?.toInt();
+      if (id == null || !totals.containsKey(id)) continue;
+      totals[id] = totals[id]! + ((line['SoLuong'] as num?)?.toInt() ?? 0);
+    }
+    if (!type.isVehicle) return totals;
+    final missing = [
+      for (final id in ids)
+        if (totals[id] == 0) id,
+    ];
+    if (missing.isEmpty) return totals;
+    final vehicles = await _db.collection('Xe').find({
+      'IdNhapHang': {r'$in': missing},
+      'DangNhapHang': null,
+      'DaXoa': {r'$ne': true},
+    }).toList();
+    for (final vehicle in vehicles) {
+      final id = (vehicle['IdNhapHang'] as num?)?.toInt();
+      if (id == null || !totals.containsKey(id)) continue;
+      totals[id] = totals[id]! + 1;
+    }
+    if (type == ReceiptProductType.newVehicle) {
+      final extensions = await _db.collection('XeMoi').find({
+        'IdNhapHang': {r'$in': missing},
+      }).toList();
+      final counted = {for (final vehicle in vehicles) vehicle['IdXe']};
+      for (final row in extensions) {
+        if (counted.contains(row['IdXe'])) continue;
+        final id = (row['IdNhapHang'] as num?)?.toInt();
+        if (id == null || !totals.containsKey(id)) continue;
+        totals[id] = totals[id]! + 1;
+        counted.add(row['IdXe']);
+      }
+    }
+    return totals;
   }
 
   @override

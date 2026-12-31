@@ -10,6 +10,8 @@ import '../../core/formatters/money_input_formatter.dart';
 import '../../models/finance/finance_models.dart';
 import '../../models/finance/opening_debt.dart';
 import '../../models/repositories/opening_debt_repository.dart';
+import '../../models/printing/collection_receipt_data.dart';
+import '../printing/collection_receipt_preview_popup.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/form_section.dart';
 import '../widgets/scrollable_data_table.dart';
@@ -74,7 +76,28 @@ class _OpeningDebtDetailsScreenState extends State<OpeningDebtDetailsScreen>
       ..showSnackBar(const SnackBar(content: Text('Trả nợ thành công')));
     _tabs.animateTo(1);
     await _controller.load();
+    if (!mounted) return;
+    final data = _controller.data;
+    final saved = data == null
+        ? null
+        : CollectionReceiptData.findPayment(
+            data.payments,
+            'opening-payment-$request',
+          );
+    if (data == null || saved == null) return;
+    await showCollectionReceipt(
+      context,
+      CollectionReceiptData.opening(details: data, payment: saved),
+    );
   }
+
+  Future<void> _printPayment(
+    OpeningDebtDetails data,
+    Map<String, dynamic> payment,
+  ) => showCollectionReceipt(
+    context,
+    CollectionReceiptData.opening(details: data, payment: payment),
+  );
 
   Widget _openingInformation(Widget original) {
     if (widget.repository.maintenance != null && _selectedPayment != null) {
@@ -183,7 +206,7 @@ class _OpeningDebtDetailsScreenState extends State<OpeningDebtDetailsScreen>
                               140,
                               140,
                               140,
-                              100,
+                              140,
                             ],
                             columns: const [
                               DataColumn(label: Text('Mã')),
@@ -205,17 +228,35 @@ class _OpeningDebtDetailsScreenState extends State<OpeningDebtDetailsScreen>
                                     DataCell(Text(_money(row['LaiThu']))),
                                     DataCell(Text(_money(row['ConNo']))),
                                     DataCell(
-                                      RecordActions(
-                                        repository:
-                                            widget.repository.maintenance,
-                                        kind: RecordKind.openingDebt,
-                                        id: widget.id,
-                                        paymentId: row['_id'],
-                                        onSelect: (deleting) => _choosePayment(
-                                          row['_id'],
-                                          deleting,
-                                        ),
-                                        onChanged: _controller.load,
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            key: ValueKey(
+                                              'print-opening-payment-${row['Id']}',
+                                            ),
+                                            tooltip: 'In phiếu thu',
+                                            onPressed: () =>
+                                                _printPayment(data, row),
+                                            icon: const Icon(
+                                              Icons.print_outlined,
+                                              size: 20,
+                                            ),
+                                          ),
+                                          RecordActions(
+                                            repository:
+                                                widget.repository.maintenance,
+                                            kind: RecordKind.openingDebt,
+                                            id: widget.id,
+                                            paymentId: row['_id'],
+                                            onSelect: (deleting) =>
+                                                _choosePayment(
+                                                  row['_id'],
+                                                  deleting,
+                                                ),
+                                            onChanged: _controller.load,
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],

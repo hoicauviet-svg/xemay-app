@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xemay_app/app.dart';
 import 'package:xemay_app/views/splash/splash_screen.dart';
+import 'support/fake_auth_repository.dart';
 
 void _noop() {}
 
@@ -67,7 +68,12 @@ void main() {
   });
 
   testWidgets('StoreApp only shows the splash when enabled', (tester) async {
-    await tester.pumpWidget(const StoreApp(showSplash: true));
+    await tester.pumpWidget(
+      StoreApp(
+        showSplash: true,
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
+      ),
+    );
     expect(find.byKey(const ValueKey('splash-logo')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(), isNull);

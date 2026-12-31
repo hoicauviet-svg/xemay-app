@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xemay_app/app.dart';
 import 'support/fake_partner_repository.dart';
+import 'support/fake_auth_repository.dart';
+import 'support/open_store_app.dart';
 
 void main() {
   testWidgets(
@@ -15,10 +17,12 @@ void main() {
       final repository = FakePartnerRepository();
       await tester.pumpWidget(
         StoreApp(
+          authRepositoryFactory: FakeAuthRepository.signedInAdmin,
           salesRepositoryFactory: FakeSalesRepository.new,
           partnerRepositoryFactory: () => repository,
         ),
       );
+      await openStoreApp(tester);
       await tester.tap(find.text('Đối tác / nhà cung cấp').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Người bán kiểm thử'));

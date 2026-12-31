@@ -5,6 +5,8 @@ import 'package:xemay_app/app.dart';
 import 'package:xemay_app/controllers/cart_controller.dart';
 import 'support/fake_inventory_repository.dart';
 import 'support/fake_service_repository.dart';
+import 'support/fake_auth_repository.dart';
+import 'support/open_store_app.dart';
 
 void main() {
   testWidgets(
@@ -17,11 +19,13 @@ void main() {
       final repository = FakeServiceRepository();
       await tester.pumpWidget(
         StoreApp(
+          authRepositoryFactory: FakeAuthRepository.signedInAdmin,
           salesRepositoryFactory: FakeSalesRepository.new,
           inventoryRepositoryFactory: FakeInventoryRepository.new,
           serviceRepositoryFactory: () => repository,
         ),
       );
+      await openStoreApp(tester);
       await tester.tap(find.text('Sản phẩm').first);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(Tab, 'Dịch vụ'));

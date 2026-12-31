@@ -41,6 +41,8 @@ void main() {
         'ParentId': 42,
         'RequestId': '6af42e07a84357c83c95ded1',
         'Summary': 'Xóa phiếu trả nợ đơn hàng #42',
+        'NguoiThucHien': 'Lan Anh',
+        'TenDangNhapThucHien': 'lananh',
         'Machine': 'MAY-VP',
         'Platform': 'macos',
         'AppVersion': '1.0.1+23',
@@ -58,6 +60,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(repository.calls, 1);
+    expect(find.text('NGƯỜI THỰC HIỆN'), findsOneWidget);
+    expect(find.text('Lan Anh'), findsOneWidget);
     expect(find.text('Xóa phiếu trả nợ'), findsOneWidget);
     expect(find.text('đơn hàng'), findsOneWidget);
     expect(find.text('#42'), findsOneWidget);
@@ -66,6 +70,8 @@ void main() {
 
     await tester.tap(find.text('Xóa phiếu trả nợ đơn hàng #42'));
     await tester.pumpAndSettle();
+    expect(find.text('Người thực hiện'), findsOneWidget);
+    expect(find.text('Lan Anh'), findsWidgets);
     expect(find.text('Trước khi thay đổi'), findsOneWidget);
     expect(find.text('Sau khi thay đổi'), findsOneWidget);
     await tester.scrollUntilVisible(

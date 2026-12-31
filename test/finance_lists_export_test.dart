@@ -10,6 +10,8 @@ import 'support/fake_reports_repository.dart';
 import 'support/fake_inventory_repository.dart';
 import 'support/fake_sales_repository.dart';
 import 'support/fake_service_repository.dart';
+import 'support/fake_auth_repository.dart';
+import 'support/open_store_app.dart';
 
 void main() {
   testWidgets('Debt report opens the corresponding finance tab', (t) async {
@@ -19,6 +21,7 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
     await t.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         reportsRepositoryFactory: FakeReportsRepository.new,
         financeRepositoryFactory: FakeFinance.new,
         openingDebtRepositoryFactory: FakeDebts.new,
@@ -27,7 +30,7 @@ void main() {
         serviceRepositoryFactory: FakeServiceRepository.new,
       ),
     );
-    await t.pumpAndSettle();
+    await openStoreApp(t);
     for (final entry in {'Vay vốn': 1, 'Nợ cũ': 2}.entries) {
       await t.tap(find.text('Báo cáo').first);
       await t.pumpAndSettle();

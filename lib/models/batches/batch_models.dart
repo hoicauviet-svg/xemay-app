@@ -11,6 +11,7 @@ class ReceiptBatch {
     required this.remaining,
     required this.deliveredBy,
     required this.origin,
+    this.enteredQuantity,
   });
   factory ReceiptBatch.fromMap(Map<String, dynamic> row) => ReceiptBatch(
     id: (row['IdNhapHang'] as num).toInt(),
@@ -25,8 +26,21 @@ class ReceiptBatch {
   final int id;
   final DateTime? date;
   final int? quantity;
+  final int? enteredQuantity;
   final num? total, paid, remaining;
   final String deliveredBy, origin;
+
+  ReceiptBatch withEnteredQuantity(int value) => ReceiptBatch(
+    id: id,
+    date: date,
+    quantity: quantity,
+    total: total,
+    paid: paid,
+    remaining: remaining,
+    deliveredBy: deliveredBy,
+    origin: origin,
+    enteredQuantity: value,
+  );
 }
 
 class BatchPage {

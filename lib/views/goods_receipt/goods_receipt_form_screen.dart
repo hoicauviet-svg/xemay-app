@@ -28,6 +28,7 @@ class GoodsReceiptFormScreen extends StatefulWidget {
     this.initialMode = ReceiptMode.single,
     this.embedded = false,
     this.existingBatch,
+    this.existingEnteredQuantity,
     this.directoryRepository,
     this.receiptRepository,
   });
@@ -35,6 +36,7 @@ class GoodsReceiptFormScreen extends StatefulWidget {
   final ReceiptMode initialMode;
   final bool embedded;
   final ReceiptBatch? existingBatch;
+  final int? existingEnteredQuantity;
   final DirectoryRepository? directoryRepository;
   final ReceiptRepository? receiptRepository;
   @override
@@ -62,6 +64,8 @@ class _GoodsReceiptFormScreenState extends State<GoodsReceiptFormScreen> {
     _controller = GoodsReceiptController(
       widget.type,
       targetBatchId: widget.existingBatch?.id,
+      existingDeclaredQuantity: widget.existingBatch?.quantity,
+      existingEnteredQuantity: widget.existingEnteredQuantity,
       directoryRepository: _directory.repository,
     );
     if (widget.existingBatch?.date != null) {
@@ -126,19 +130,95 @@ class _GoodsReceiptFormScreenState extends State<GoodsReceiptFormScreen> {
     });
   }
 
+  Future<bool> _confirmWarnings() async {
+    final warnings = [..._controller.localDuplicateWarnings()];
+    if (widget.type == ReceiptProductType.newVehicle) {
+      try {
+        final matches = await _receiptRepository.findDuplicateIdentities(
+          frames: _controller.enteredFrames,
+          engines: _controller.enteredEngines,
+        );
+        final frames = {
+          for (final value in _controller.enteredFrames) value.toUpperCase(),
+        };
+        final engines = {
+          for (final value in _controller.enteredEngines) value.toUpperCase(),
+        };
+        for (final match in matches) {
+          final frame = match.frameNumber.trim();
+          final engine = match.engineNumber.trim();
+          final vehicle = match.vehicleId == null
+              ? ''
+              : ' trên xe #${match.vehicleId}';
+          if (frame.isNotEmpty && frames.contains(frame.toUpperCase())) {
+            warnings.add('Số khung $frame đã tồn tại$vehicle.');
+          }
+          if (engine.isNotEmpty && engines.contains(engine.toUpperCase())) {
+            warnings.add('Số máy $engine đã tồn tại$vehicle.');
+          }
+        }
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Chưa kiểm tra được số khung, số máy. Thử lại.'),
+            ),
+          );
+        }
+        return false;
+      }
+    }
+    if (_controller.quantityExceedsDeclared) {
+      warnings.add(
+        'Số lượng đã nhập (${quantity(_controller.enteredLotQuantity)}) lớn hơn số lượng khai báo (${quantity(_controller.declaredLotQuantity)}). Nếu vẫn thêm, số lượng khai báo sẽ tăng thành ${quantity(_controller.enteredLotQuantity)}.',
+      );
+    }
+    if (warnings.isEmpty) return true;
+    if (!mounted) return false;
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cảnh báo'),
+        content: SizedBox(width: 480, child: Text(warnings.join('\n'))),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Vẫn thêm'),
+          ),
+        ],
+      ),
+    );
+    if (proceed != true) return false;
+    if (_controller.quantityExceedsDeclared) {
+      _controller.acceptEnteredQuantity();
+    }
+    return true;
+  }
+
+  Future<bool> _prepareSubmit({required bool batchOnly}) async {
+    if (!_formKey.currentState!.validate()) return false;
+    final error = batchOnly
+        ? _controller.validateBatch()
+        : _controller.validate();
+    if (error != null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error)));
+      return false;
+    }
+    if (batchOnly) return true;
+    return _confirmWarnings();
+  }
+
   Future<void> _save({bool batchOnly = false}) async {
     if (_saving) return;
     if (_pendingReceipt == null) {
-      if (!_formKey.currentState!.validate()) return;
-      final error = batchOnly
-          ? _controller.validateBatch()
-          : _controller.validate();
-      if (error != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error)));
-        return;
-      }
+      if (!await _prepareSubmit(batchOnly: batchOnly)) return;
+      if (!mounted) return;
       _pendingReceipt = _controller.preview(batchOnly: batchOnly);
     }
     setState(() => _saving = true);
@@ -173,15 +253,9 @@ class _GoodsReceiptFormScreenState extends State<GoodsReceiptFormScreen> {
     }
   }
 
-  void _preview() {
-    if (!_formKey.currentState!.validate()) return;
-    final error = _controller.validate();
-    if (error != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error)));
-      return;
-    }
+  Future<void> _preview() async {
+    if (!await _prepareSubmit(batchOnly: false)) return;
+    if (!mounted) return;
     final receipt = _controller.preview();
     showDialog<void>(
       context: context,
@@ -217,6 +291,9 @@ class _GoodsReceiptFormScreenState extends State<GoodsReceiptFormScreen> {
                 if (receipt.batchInfo case final batch?) ...[
                   Text('Vận chuyển: ${batch.deliveredBy}'),
                   Text('Số lượng khai báo: ${quantity(batch.quantity)}'),
+                  Text(
+                    'Số lượng đã nhập: ${quantity(_controller.enteredLotQuantity)}',
+                  ),
                   Text('Tổng tiền lô: ${money(batch.totalAmount)}'),
                   Text(
                     'Đã trả: ${money(batch.paidAmount)} · Còn nợ: ${money(batch.remainingAmount)}',
@@ -323,6 +400,21 @@ class _GoodsReceiptFormScreenState extends State<GoodsReceiptFormScreen> {
                         const SizedBox(height: 8),
                         Text(
                           'Ngày nhập của lô: ${widget.existingBatch!.date == null ? 'Chưa ghi nhận' : DateFormat('dd/MM/yyyy').format(widget.existingBatch!.date!)}',
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Số lượng khai báo: ${widget.existingBatch!.quantity == null ? '—' : quantity(_controller.declaredLotQuantity)}',
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                'Số lượng đã nhập: ${quantity(_controller.enteredLotQuantity)}',
+                              ),
+                            ),
+                          ],
                         ),
                       ])
                     else if (_controller.mode == ReceiptMode.single)
@@ -480,7 +572,6 @@ class _GoodsReceiptFormScreenState extends State<GoodsReceiptFormScreen> {
           Text('Ngày nhập: ${DateFormat('dd/MM/yyyy').format(batch.date)}'),
           Text('Vận chuyển: ${batch.deliveredBy}'),
           Text('Đối tác / nhà cung cấp: ${batch.origin}'),
-          Text('Số lượng lô: ${quantity(batch.quantity)}'),
           Text('Tổng tiền lô: ${money(batch.totalAmount)}'),
           Text('Đã trả: ${money(batch.paidAmount)}'),
           Text('Còn nợ: ${money(batch.remainingAmount)}'),
@@ -490,11 +581,19 @@ class _GoodsReceiptFormScreenState extends State<GoodsReceiptFormScreen> {
       Row(
         children: [
           Expanded(
+            child: Text('Số lượng khai báo: ${quantity(batch.quantity)}'),
+          ),
+          Expanded(
             child: Text(
-              'Đã kê ${quantity(_controller.totalQuantity)} / ${quantity(batch.quantity)} ${widget.type.isVehicle ? 'xe' : 'sản phẩm'}',
-              style: const TextStyle(color: _muted),
+              'Số lượng đã nhập: ${quantity(_controller.enteredLotQuantity)}',
             ),
           ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Row(
+        children: [
+          const Spacer(),
           TextButton.icon(
             onPressed: _controller.editBatch,
             icon: const Icon(Icons.edit_outlined, size: 18),
@@ -728,7 +827,9 @@ class _GoodsReceiptFormScreenState extends State<GoodsReceiptFormScreen> {
               children: [
                 Text(
                   enteringBatch
-                      ? 'Số lượng lô: ${quantity(_controller.batchQuantity)}'
+                      ? 'Số lượng khai báo: ${quantity(_controller.batchQuantity)}'
+                      : _controller.tracksLotQuantity
+                      ? 'Số lượng đã nhập: ${quantity(_controller.enteredLotQuantity)} · Khai báo: ${quantity(_controller.declaredLotQuantity)}'
                       : '${widget.type.isVehicle ? 'Số xe' : 'Số lượng'}: ${quantity(_controller.totalQuantity)}',
                   style: const TextStyle(fontSize: 12, color: _muted),
                 ),
@@ -772,7 +873,7 @@ class _GoodsReceiptFormScreenState extends State<GoodsReceiptFormScreen> {
                 FilledButton.icon(
                   onPressed: _saving
                       ? null
-                      : (enteringBatch ? _continueBatch : _preview),
+                      : (enteringBatch ? _continueBatch : () => _preview()),
                   icon: Icon(
                     enteringBatch
                         ? Icons.arrow_forward

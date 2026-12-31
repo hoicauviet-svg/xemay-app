@@ -44,7 +44,12 @@ class FakeDebts extends OpeningDebtRepository {
     saved = payment;
     debt['SoCoNo'] = (debt['SoCoNo'] as num) - payment.principal;
     debt['SoTienDaTra'] = (debt['SoTienDaTra'] as num) + payment.principal;
-    payments.add({'Id': 1, ...payment.toFields(), 'ConNo': debt['SoCoNo']});
+    payments.add({
+      '_id': 'opening-payment-$requestId',
+      'Id': 1,
+      ...payment.toFields(),
+      'ConNo': debt['SoCoNo'],
+    });
   }
 
   @override

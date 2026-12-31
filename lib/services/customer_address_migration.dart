@@ -1,5 +1,6 @@
 import 'package:mongo_dart/mongo_dart.dart';
 import 'customer_address.dart';
+import 'staff_actor.dart';
 
 /// Serialize across repository connections; retry interrupted migrations.
 final _addressMigrations = <String, Future<void>>{};
@@ -7,7 +8,7 @@ Future<void> migrateCustomerAddresses(Db db) {
   final key = db.uriList.join('|');
   return _addressMigrations.putIfAbsent(
     key,
-    () => _migrate(db).whenComplete(() {
+    () => StaffActor.withoutRecording(() => _migrate(db)).whenComplete(() {
       _addressMigrations.remove(key);
     }),
   );

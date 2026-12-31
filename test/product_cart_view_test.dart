@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:xemay_app/controllers/cart_controller.dart';
 import 'package:xemay_app/app.dart';
 import 'support/fake_inventory_repository.dart';
+import 'support/fake_auth_repository.dart';
+import 'support/open_store_app.dart';
 
 void main() {
   testWidgets('Filter and row action update shared cart', (tester) async {
@@ -15,16 +17,13 @@ void main() {
     final repository = FakeInventoryRepository();
     await tester.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         databaseSettingsRepositoryFactory: FakeDatabaseSettingsRepository.new,
         salesRepositoryFactory: FakeSalesRepository.new,
         inventoryRepositoryFactory: () => repository,
       ),
     );
-    await tester.pumpAndSettle();
-    if (find.text('Để sau').evaluate().isNotEmpty) {
-      await tester.tap(find.text('Để sau'));
-      await tester.pumpAndSettle();
-    }
+    await openStoreApp(tester);
     expect(find.byTooltip('Mở bán hàng'), findsOneWidget);
     await tester.tap(find.text('Sản phẩm').first);
     await tester.pumpAndSettle();

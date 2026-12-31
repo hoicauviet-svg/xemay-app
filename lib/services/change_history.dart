@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:mongo_dart/mongo_dart.dart';
 
 import '../core/app_version.dart';
+import 'staff_actor.dart';
 
 /// Durable, read-only history of user edits and deletions. It references the
 /// maintenance request so the original plan and backups can be inspected.
@@ -93,6 +94,7 @@ class ChangeHistory {
     'After': ?after,
     'Changes': ?changes,
     ...?extra,
+    ...StaffActor.historyFields(),
   };
 
   /// Applies the plan's header operation so the history shows the final header.

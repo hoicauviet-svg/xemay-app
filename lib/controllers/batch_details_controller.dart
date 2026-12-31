@@ -19,6 +19,8 @@ class BatchDetailsController extends ChangeNotifier {
   String _paymentAmount = '', _paymentNotes = '';
   DateTime _paymentDate = DateTime.now();
   List<BatchProduct> get products => _products;
+  int get enteredQuantity =>
+      _products.fold<int>(0, (sum, item) => sum + item.quantity.round());
   List<BatchPayment> get payments => _payments;
   bool get loading => _loading;
   String? get error => _error;

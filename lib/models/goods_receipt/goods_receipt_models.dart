@@ -163,6 +163,7 @@ class ReceiptPreview {
     this.batchInfo,
     this.batchId,
     this.partnerId,
+    this.declaredQuantity,
   }) : lines = List.unmodifiable(lines);
   final ReceiptProductType type;
   final ReceiptMode mode;
@@ -175,6 +176,9 @@ class ReceiptPreview {
   final BatchReceiptInfo? batchInfo;
   final int? batchId;
   final String? partnerId;
+
+  /// Raised declared quantity when adding products to an existing lot.
+  final int? declaredQuantity;
   int get total => lines.fold(0, (sum, line) => sum + line.amount);
   int get quantity => lines.fold(0, (sum, line) => sum + line.quantity);
 }

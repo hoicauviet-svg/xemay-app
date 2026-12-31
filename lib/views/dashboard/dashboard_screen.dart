@@ -46,6 +46,11 @@ import '../../models/goods_receipt/goods_receipt_models.dart';
 import '../../models/dashboard/dashboard_module.dart';
 import '../cart/dashboard_cart_button.dart';
 import '../sales/sales_tab.dart';
+import '../../models/auth/staff_account.dart';
+import '../auth/change_password_dialog.dart';
+import '../auth/session_scope.dart';
+import '../staff/staff_avatar.dart';
+import '../staff/staff_tab.dart';
 
 const _ink = Color(0xFF1D3036);
 const _muted = Color(0xFF6E7D83);
@@ -226,6 +231,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.applyUser(SessionScope.userOf(context));
+  }
+
+  @override
   void dispose() {
     unawaited(_databaseSubscription?.cancel());
     _sales.dispose();
@@ -239,11 +250,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     builder: (context, _) => LayoutBuilder(
       builder: (context, bounds) {
         final wide = bounds.maxWidth >= 1050;
+        final user = SessionScope.userOf(context);
         final sidebar = _Sidebar(
           group: _controller.group,
           onSelect: _selectGroup,
           salesActive: _controller.salesActive,
           onOpenSales: _openSales,
+          user: user,
+          canSell: _controller.canSell,
+          onLogout: user == null
+              ? null
+              : () => unawaited(SessionScope.of(context).logout()),
+          onChangePassword: user == null
+              ? null
+              : () {
+                  final repository = SessionScope.repositoryOf(context);
+                  if (repository == null) return;
+                  unawaited(
+                    showChangePasswordDialog(
+                      context,
+                      repository: repository,
+                      account: user,
+                    ),
+                  );
+                },
         );
         return Scaffold(
           key: _scaffold,
@@ -251,8 +281,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ? null
               : AppBar(
                   actions: [
-                    DashboardCartButton(compact: true, onPressed: _openSales),
-                    const SizedBox(width: 8),
+                    if (_controller.canSell) ...[
+                      DashboardCartButton(compact: true, onPressed: _openSales),
+                      const SizedBox(width: 8),
+                    ],
                   ],
                 ),
           drawer: wide ? null : Drawer(child: sidebar),
@@ -267,8 +299,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         children: [
                           Expanded(
                             child:
-                                _controller.salesActive ||
-                                    _controller.group == null
+                                (_controller.salesActive ||
+                                        _controller.group == null) &&
+                                    _controller.canSell
                                 ? SalesTab(
                                     key: ValueKey(_databaseRevision),
                                     controller: _sales,
@@ -334,6 +367,7 @@ IconData _groupIcon(DashboardGroup group) => switch (group) {
   DashboardGroup.pawn => Icons.handshake_outlined,
   DashboardGroup.finance => Icons.account_balance_wallet_outlined,
   DashboardGroup.reports => Icons.bar_chart_outlined,
+  DashboardGroup.employees => Icons.badge_outlined,
   DashboardGroup.settings => Icons.settings_outlined,
   DashboardGroup.about => Icons.info_outline,
 };
@@ -344,11 +378,17 @@ class _Sidebar extends StatelessWidget {
     required this.onSelect,
     required this.salesActive,
     required this.onOpenSales,
+    required this.canSell,
+    this.user,
+    this.onLogout,
+    this.onChangePassword,
   });
-  final bool salesActive;
+  final bool salesActive, canSell;
   final VoidCallback onOpenSales;
   final DashboardGroup? group;
   final ValueChanged<DashboardGroup?> onSelect;
+  final StaffAccount? user;
+  final VoidCallback? onLogout, onChangePassword;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -397,13 +437,14 @@ class _Sidebar extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: DashboardCartButton(
-                      onPressed: onOpenSales,
-                      selected: salesActive,
+                  if (canSell)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: DashboardCartButton(
+                        onPressed: onOpenSales,
+                        selected: salesActive,
+                      ),
                     ),
-                  ),
                   const Padding(
                     padding: EdgeInsets.fromLTRB(12, 24, 12, 10),
                     child: Text(
@@ -416,21 +457,58 @@ class _Sidebar extends StatelessWidget {
                     ),
                   ),
                   for (final item in DashboardGroup.values)
+                    if (item.allowedFor(user) || user == null)
+                      ListTile(
+                        key: ValueKey('nav-${item.name}'),
+                        dense: true,
+                        selected: group == item && !salesActive,
+                        selectedColor: _green,
+                        selectedTileColor: const Color(0xFFEAF3EF),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        leading: Icon(_groupIcon(item), size: 20),
+                        title: Text(
+                          item.label,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                        onTap: () => onSelect(item),
+                      ),
+                  if (user != null) ...[
+                    const Divider(height: 24),
                     ListTile(
                       dense: true,
-                      selected: group == item && !salesActive,
-                      selectedColor: _green,
-                      selectedTileColor: const Color(0xFFEAF3EF),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      leading: Icon(_groupIcon(item), size: 20),
+                      leading: StaffAvatar(account: user!, radius: 14),
                       title: Text(
-                        item.label,
+                        user!.fullName.isEmpty
+                            ? user!.username
+                            : user!.fullName,
                         style: const TextStyle(fontSize: 13),
                       ),
-                      onTap: () => onSelect(item),
+                      subtitle: Text(
+                        user!.role.label,
+                        style: const TextStyle(fontSize: 11),
+                      ),
                     ),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.lock_outline, size: 20),
+                      title: const Text(
+                        'Đổi mật khẩu',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                      onTap: onChangePassword,
+                    ),
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.logout, size: 20),
+                      title: const Text(
+                        'Đăng xuất',
+                        style: TextStyle(fontSize: 13),
+                      ),
+                      onTap: onLogout,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -568,6 +646,8 @@ class _GroupTabs extends StatelessWidget {
                       OpeningDebtTab(
                         repository: openingDebtRepositoryFactory?.call(),
                       )
+                    else if (module == DashboardModule.employees)
+                      const StaffTab()
                     else if (module == DashboardModule.about)
                       const AboutTab()
                     else if (module == DashboardModule.versions)

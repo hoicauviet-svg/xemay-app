@@ -58,12 +58,20 @@ void main() {
         '5000',
       );
       await t.tap(find.widgetWithText(FilledButton, 'Trả nợ'));
-      await t.pumpAndSettle();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
       expect(repo.saved?.principal, 100000);
       expect(repo.saved?.interest, 10000);
       expect(repo.saved?.collectedInterest, 5000);
       expect(repo.debt['SoCoNo'], 700000);
       expect(find.text('Trả nợ thành công'), findsOneWidget);
+      expect(find.text('PHIẾU THU NỢ CŨ #1'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('print-collection-receipt')),
+        findsOneWidget,
+      );
+      await t.tap(find.byTooltip('Đóng'));
+      await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     },
   );

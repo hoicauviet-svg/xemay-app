@@ -14,6 +14,7 @@ class FakeBatchRepository extends BatchRepository {
     remaining: 1500000,
     deliveredBy: 'Người giao thử',
     origin: 'Nơi nhập thử',
+    enteredQuantity: 1,
   );
   @override
   Future<void> connect() async {

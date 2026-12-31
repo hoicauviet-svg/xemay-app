@@ -131,7 +131,7 @@ void main() {
   });
 
   test(
-    'Each vehicle has quantity one and duplicate identifiers are rejected',
+    'Each vehicle has quantity one and duplicate identifiers stay as warnings',
     () {
       final controller = GoodsReceiptController(ReceiptProductType.newVehicle);
       addTearDown(controller.dispose);
@@ -151,19 +151,67 @@ void main() {
       });
       expect(controller.totalQuantity, 2);
       expect(controller.total, 50000000);
-      expect(controller.validate(), contains('Số khung bị trùng'));
-      expect(() => controller.preview(), throwsStateError);
-      controller.updateLine(
-        controller.lines.last,
-        (line) => line.frameNumber = 'XYZ',
-      );
       expect(controller.validate(), isNull);
+      expect(
+        controller.localDuplicateWarnings(),
+        contains('Số khung ABC bị trùng trong phiếu nhập.'),
+      );
       expect(
         controller.preview().lines.every((line) => line.quantity == 1),
         isTrue,
       );
+      controller.updateLine(
+        controller.lines.last,
+        (line) => line.frameNumber = 'XYZ',
+      );
+      expect(controller.localDuplicateWarnings(), isEmpty);
     },
   );
+
+  test(
+    'Entering more than the declared lot quantity can raise the declaration',
+    () {
+      final controller = GoodsReceiptController(ReceiptProductType.newVehicle);
+      addTearDown(controller.dispose);
+      controller.setMode(ReceiptMode.batch);
+      prepareBatch(controller, quantity: '1', total: '50000000');
+      controller.updateLine(controller.lines.single, (line) {
+        line.name = 'Xe A';
+        line.unitPrice = '20000000';
+      });
+      controller.addLine();
+      controller.updateLine(controller.lines.last, (line) {
+        line.name = 'Xe B';
+        line.unitPrice = '30000000';
+      });
+      expect(controller.validate(), isNull);
+      expect(controller.quantityExceedsDeclared, isTrue);
+      expect(controller.enteredLotQuantity, 2);
+      controller.acceptEnteredQuantity();
+      expect(controller.quantityExceedsDeclared, isFalse);
+      expect(controller.preview().batchInfo!.quantity, 2);
+    },
+  );
+
+  test('Adding to an existing lot raises declared quantity on the receipt', () {
+    final controller = GoodsReceiptController(
+      ReceiptProductType.newVehicle,
+      targetBatchId: 42,
+      existingDeclaredQuantity: 1,
+      existingEnteredQuantity: 1,
+    );
+    addTearDown(controller.dispose);
+    expect(controller.enteredLotQuantity, 1);
+    expect(controller.quantityExceedsDeclared, isFalse);
+    controller.updateLine(controller.lines.single, (line) {
+      line.name = 'Xe thêm';
+      line.unitPrice = '20000000';
+    });
+    expect(controller.enteredLotQuantity, 2);
+    expect(controller.quantityExceedsDeclared, isTrue);
+    controller.acceptEnteredQuantity();
+    expect(controller.preview().declaredQuantity, 2);
+  });
 
   test(
     'Batch header must be confirmed; payment balance and source fields are retained',

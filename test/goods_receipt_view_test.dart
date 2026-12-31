@@ -6,15 +6,25 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xemay_app/app.dart';
 import 'package:xemay_app/core/theme/app_theme.dart';
+import 'package:xemay_app/models/batches/batch_models.dart';
 import 'package:xemay_app/models/goods_receipt/goods_receipt_models.dart';
 import 'package:xemay_app/views/batches/batch_details_screen.dart';
 import 'package:xemay_app/views/goods_receipt/goods_receipt_screen.dart';
 import 'package:xemay_app/views/goods_receipt/goods_receipt_form_screen.dart';
 import 'support/fake_batch_repository.dart';
 import 'support/fake_directory_repository.dart';
+import 'support/fake_auth_repository.dart';
+import 'support/open_store_app.dart';
 
 class _ReceiptRepository implements ReceiptRepository {
   ReceiptPreview? saved;
+  List<DuplicateVehicleMatch> duplicates = const [];
+  @override
+  Future<List<DuplicateVehicleMatch>> findDuplicateIdentities({
+    required Iterable<String> frames,
+    required Iterable<String> engines,
+  }) async => duplicates;
+
   @override
   Future<void> save(ReceiptPreview receipt, String requestId) async {
     saved = receipt;
@@ -340,12 +350,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         directoryRepositoryFactory: FakeDirectoryRepository.new,
         salesRepositoryFactory: FakeSalesRepository.new,
         inventoryRepositoryFactory: FakeInventoryRepository.new,
       ),
     );
-    await tester.pumpAndSettle();
+    await openStoreApp(tester);
     await tester.tap(find.text('Sản phẩm').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('product-add-newVehicles')));
@@ -390,10 +401,13 @@ void main() {
       await tester.tap(find.widgetWithText(Tab, 'Lô hàng'));
       await tester.pumpAndSettle();
       expect(find.text('#42'), findsOneWidget);
+      expect(find.text('SL KHAI BÁO'), findsOneWidget);
+      expect(find.text('SL ĐÃ NHẬP'), findsOneWidget);
       await tester.tap(find.text('#42'));
       await tester.pumpAndSettle();
       expect(find.text('Lô hàng #42'), findsOneWidget);
       expect(find.text('Số lượng khai báo'), findsOneWidget);
+      expect(find.text('Số lượng đã nhập'), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
       await tester.tap(find.widgetWithText(Tab, 'Danh sách sản phẩm'));
       await tester.pumpAndSettle();
@@ -637,4 +651,247 @@ void main() {
     expect(find.text('Biển số: 21A-001'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('Duplicate frame or engine warns and can still be saved', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = _ReceiptRepository()
+      ..duplicates = const [
+        DuplicateVehicleMatch(
+          frameNumber: 'KHUNG-TRUNG',
+          engineNumber: 'MAY-KHAC',
+          vehicleId: 88,
+        ),
+      ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              child: const Text('Mở nhập xe'),
+              onPressed: () => Navigator.push<bool>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => GoodsReceiptFormScreen(
+                    type: ReceiptProductType.newVehicle,
+                    directoryRepository: FakeDirectoryRepository(),
+                    receiptRepository: repository,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Mở nhập xe'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('line-name-1')),
+      'Xe trùng khung',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('line-price-1')),
+      '20000000',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('line-frame-1')),
+      'KHUNG-TRUNG',
+    );
+    await tester.tap(find.text('Lưu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cảnh báo'), findsOneWidget);
+    expect(
+      find.text('Số khung KHUNG-TRUNG đã tồn tại trên xe #88.'),
+      findsOneWidget,
+    );
+    expect(find.text('Hủy'), findsWidgets);
+    expect(find.text('Vẫn thêm'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Hủy').last);
+    await tester.pumpAndSettle();
+    expect(repository.saved, isNull);
+    expect(find.byType(GoodsReceiptFormScreen), findsOneWidget);
+    await tester.tap(find.text('Lưu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vẫn thêm'));
+    await tester.pumpAndSettle();
+    expect(repository.saved!.lines.single.frameNumber, 'KHUNG-TRUNG');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Lot quantity overflow warns and still adding raises the declared quantity',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _ReceiptRepository();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          locale: const Locale('vi'),
+          supportedLocales: const [Locale('vi')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                child: const Text('Mở nhập lô'),
+                onPressed: () => Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => GoodsReceiptFormScreen(
+                      type: ReceiptProductType.newVehicle,
+                      initialMode: ReceiptMode.batch,
+                      directoryRepository: FakeDirectoryRepository(),
+                      receiptRepository: repository,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Mở nhập lô'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('batch-quantity')), '1');
+      await tester.enterText(
+        find.byKey(const ValueKey('batch-total')),
+        '40000000',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('batch-delivered-by')),
+        'Người giao thử',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('directory-option-carrier-carrier-test')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('batch-origin')),
+        'Nơi nhập thử',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('directory-option-partner-partner-test')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('batch-paid')), '0');
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(find.text('Số lượng khai báo: 1'), findsWidgets);
+      expect(find.text('Số lượng đã nhập: 0'), findsWidgets);
+      await tester.enterText(
+        find.byKey(const ValueKey('line-name-2')),
+        'Xe thứ nhất',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('line-price-2')),
+        '20000000',
+      );
+      await tester.scrollUntilVisible(
+        find.text('Thêm xe'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Thêm xe'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('line-name-3')),
+        'Xe thứ hai',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('line-price-3')),
+        '20000000',
+      );
+      await tester.tap(find.text('Lưu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cảnh báo'), findsOneWidget);
+      expect(find.textContaining('lớn hơn số lượng khai báo'), findsOneWidget);
+      await tester.tap(find.text('Hủy').last);
+      await tester.pumpAndSettle();
+      expect(repository.saved, isNull);
+      await tester.tap(find.text('Lưu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Vẫn thêm'));
+      await tester.pumpAndSettle();
+      expect(repository.saved!.batchInfo!.quantity, 2);
+      expect(repository.saved!.lines, hasLength(2));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Adding past an existing lot quantity raises the saved declaration',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 1100);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _ReceiptRepository();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                child: const Text('Mở thêm vào lô'),
+                onPressed: () => Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => GoodsReceiptFormScreen(
+                      type: ReceiptProductType.newVehicle,
+                      existingBatch: ReceiptBatch(
+                        id: 42,
+                        date: DateTime(2026, 10, 31),
+                        quantity: 1,
+                        total: 2000000,
+                        paid: 0,
+                        remaining: 2000000,
+                        deliveredBy: 'Người giao thử',
+                        origin: 'Nơi nhập thử',
+                        enteredQuantity: 1,
+                      ),
+                      existingEnteredQuantity: 1,
+                      directoryRepository: FakeDirectoryRepository(),
+                      receiptRepository: repository,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Mở thêm vào lô'));
+      await tester.pumpAndSettle();
+      expect(find.text('Số lượng khai báo: 1'), findsOneWidget);
+      expect(find.text('Số lượng đã nhập: 1'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('line-name-1')),
+        'Xe thêm vào lô',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('line-price-1')),
+        '20000000',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Số lượng đã nhập: 2'), findsOneWidget);
+      await tester.tap(find.text('Lưu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cảnh báo'), findsOneWidget);
+      await tester.tap(find.text('Vẫn thêm'));
+      await tester.pumpAndSettle();
+      expect(repository.saved!.batchId, 42);
+      expect(repository.saved!.declaredQuantity, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

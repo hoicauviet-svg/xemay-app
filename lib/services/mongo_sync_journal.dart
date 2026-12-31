@@ -1,5 +1,7 @@
 import 'package:mongo_dart/mongo_dart.dart';
 
+import 'staff_actor.dart';
+
 /// Mongo connection that records successful business writes for incremental sync.
 class SyncTrackedDb extends Db {
   SyncTrackedDb(super.uriString);
@@ -17,6 +19,19 @@ class SyncTrackedCollection extends DbCollection {
       collectionName == '_sync_state' ||
       collectionName == '_app_sync_meta' ||
       collectionName.startsWith('system.');
+
+  bool get _stampActor => StaffActor.tracks(collectionName);
+
+  Map<String, dynamic> _stampedDocument(Map<String, dynamic> document) {
+    if (!_stampActor) return document;
+    StaffActor.stampDocument(document, creating: true);
+    return document;
+  }
+
+  dynamic _stampedUpdate(dynamic update, {bool? upsert}) {
+    if (!_stampActor) return update;
+    return StaffActor.stampUpdate(update, upsert: upsert == true);
+  }
 
   String _operationId() => ObjectId().oid;
 
@@ -182,6 +197,7 @@ class SyncTrackedCollection extends DbCollection {
     bool? bypassDocumentValidation,
   }) async {
     document.putIfAbsent('_id', ObjectId.new);
+    _stampedDocument(document);
     return _tracked(
       () => super.insertOne(
         document,
@@ -202,6 +218,7 @@ class SyncTrackedCollection extends DbCollection {
   }) async {
     for (final document in documents) {
       document.putIfAbsent('_id', ObjectId.new);
+      _stampedDocument(document);
     }
     return _tracked(
       () => super.insertMany(
@@ -225,20 +242,23 @@ class SyncTrackedCollection extends DbCollection {
     List<dynamic>? arrayFilters,
     String? hint,
     Map<String, Object>? hintDocument,
-  }) => _tracked(
-    () => super.updateOne(
-      selector,
-      update,
-      upsert: upsert,
-      writeConcern: writeConcern,
-      collation: collation,
-      arrayFilters: arrayFilters,
-      hint: hint,
-      hintDocument: hintDocument,
-    ),
-    () async => _read(selector),
-    (before) async => before.isEmpty ? _read(selector) : _readByIds(before),
-  );
+  }) {
+    update = _stampedUpdate(update, upsert: upsert);
+    return _tracked(
+      () => super.updateOne(
+        selector,
+        update,
+        upsert: upsert,
+        writeConcern: writeConcern,
+        collation: collation,
+        arrayFilters: arrayFilters,
+        hint: hint,
+        hintDocument: hintDocument,
+      ),
+      () async => _read(selector),
+      (before) async => before.isEmpty ? _read(selector) : _readByIds(before),
+    );
+  }
 
   @override
   Future<WriteResult> updateMany(
@@ -250,20 +270,23 @@ class SyncTrackedCollection extends DbCollection {
     List<dynamic>? arrayFilters,
     String? hint,
     Map<String, Object>? hintDocument,
-  }) => _tracked(
-    () => super.updateMany(
-      selector,
-      update,
-      upsert: upsert,
-      writeConcern: writeConcern,
-      collation: collation,
-      arrayFilters: arrayFilters,
-      hint: hint,
-      hintDocument: hintDocument,
-    ),
-    () async => _read(selector),
-    (before) async => before.isEmpty ? _read(selector) : _readByIds(before),
-  );
+  }) {
+    update = _stampedUpdate(update, upsert: upsert);
+    return _tracked(
+      () => super.updateMany(
+        selector,
+        update,
+        upsert: upsert,
+        writeConcern: writeConcern,
+        collation: collation,
+        arrayFilters: arrayFilters,
+        hint: hint,
+        hintDocument: hintDocument,
+      ),
+      () async => _read(selector),
+      (before) async => before.isEmpty ? _read(selector) : _readByIds(before),
+    );
+  }
 
   @override
   Future<WriteResult> replaceOne(
@@ -274,19 +297,24 @@ class SyncTrackedCollection extends DbCollection {
     CollationOptions? collation,
     String? hint,
     Map<String, Object>? hintDocument,
-  }) => _tracked(
-    () => super.replaceOne(
-      selector,
-      update,
-      upsert: upsert,
-      writeConcern: writeConcern,
-      collation: collation,
-      hint: hint,
-      hintDocument: hintDocument,
-    ),
-    () async => _read(selector),
-    (before) async => before.isEmpty ? _read(selector) : _readByIds(before),
-  );
+  }) {
+    if (_stampActor) {
+      StaffActor.stampDocument(update, creating: update['IdNguoiTao'] == null);
+    }
+    return _tracked(
+      () => super.replaceOne(
+        selector,
+        update,
+        upsert: upsert,
+        writeConcern: writeConcern,
+        collation: collation,
+        hint: hint,
+        hintDocument: hintDocument,
+      ),
+      () async => _read(selector),
+      (before) async => before.isEmpty ? _read(selector) : _readByIds(before),
+    );
+  }
 
   @override
   Future<WriteResult> deleteOne(
@@ -335,23 +363,26 @@ class SyncTrackedCollection extends DbCollection {
     bool? returnNew,
     fields,
     bool? upsert,
-  }) => _tracked(
-    () => super.findAndModify(
-      query: query,
-      sort: sort,
-      remove: remove,
-      update: update,
-      returnNew: returnNew,
-      fields: fields,
-      upsert: upsert,
-    ),
-    () async => query == null ? const [] : find(query).take(1).toList(),
-    (before) async => remove == true
-        ? const []
-        : before.isEmpty
-        ? (query == null ? const [] : _read(query))
-        : _readByIds(before),
-  );
+  }) {
+    if (remove != true) update = _stampedUpdate(update, upsert: upsert);
+    return _tracked(
+      () => super.findAndModify(
+        query: query,
+        sort: sort,
+        remove: remove,
+        update: update,
+        returnNew: returnNew,
+        fields: fields,
+        upsert: upsert,
+      ),
+      () async => query == null ? const [] : find(query).take(1).toList(),
+      (before) async => remove == true
+          ? const []
+          : before.isEmpty
+          ? (query == null ? const [] : _read(query))
+          : _readByIds(before),
+    );
+  }
 
   @override
   Future<bool> drop() async {

@@ -13,6 +13,8 @@ import 'models/repositories/service_repository.dart';
 import 'models/repositories/sales_repository.dart';
 import 'models/repositories/batch_repository.dart';
 import 'models/repositories/directory_repository.dart';
+import 'models/repositories/auth_repository.dart';
+import 'views/auth/auth_gate.dart';
 import 'views/dashboard/dashboard_screen.dart';
 import 'views/splash/splash_screen.dart';
 
@@ -32,6 +34,7 @@ class StoreApp extends StatelessWidget {
     this.reportsRepositoryFactory,
     this.databaseSettingsRepositoryFactory,
     this.salesRepositoryFactory,
+    this.authRepositoryFactory,
   });
   final bool showSplash;
   final InventoryRepository Function()? inventoryRepositoryFactory;
@@ -47,6 +50,7 @@ class StoreApp extends StatelessWidget {
   final DatabaseSettingsRepository Function()?
   databaseSettingsRepositoryFactory;
   final SalesRepository Function()? salesRepositoryFactory;
+  final AuthRepository Function()? authRepositoryFactory;
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +68,10 @@ class StoreApp extends StatelessWidget {
       databaseSettingsRepositoryFactory: databaseSettingsRepositoryFactory,
       salesRepositoryFactory: salesRepositoryFactory,
     );
+    final gated = AuthGate(
+      repositoryFactory: authRepositoryFactory,
+      child: dashboard,
+    );
     return MaterialApp(
       title: 'Xe Máy Toàn Hợp',
       debugShowCheckedModeBanner: false,
@@ -71,7 +79,7 @@ class StoreApp extends StatelessWidget {
       supportedLocales: const [Locale('vi')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.light,
-      home: showSplash ? SplashGate(child: dashboard) : dashboard,
+      home: showSplash ? SplashGate(child: gated) : gated,
     );
   }
 }

@@ -36,6 +36,15 @@ class MongoChangeHistoryRepository implements ChangeHistoryRepository {
           {
             'Machine': {r'$regex': RegExp.escape(term), r'$options': 'i'},
           },
+          {
+            'NguoiThucHien': {r'$regex': RegExp.escape(term), r'$options': 'i'},
+          },
+          {
+            'TenDangNhapThucHien': {
+              r'$regex': RegExp.escape(term),
+              r'$options': 'i',
+            },
+          },
           if (int.tryParse(term) != null) {'ParentId': int.parse(term)},
         ],
     };

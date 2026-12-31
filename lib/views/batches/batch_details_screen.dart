@@ -173,6 +173,7 @@ class _BatchDetailsScreenState extends State<BatchDetailsScreen>
         child: GoodsReceiptFormScreen(
           type: widget.type,
           existingBatch: _controller.batch,
+          existingEnteredQuantity: _controller.enteredQuantity,
           directoryRepository: widget.directoryRepository,
           embedded: true,
         ),
@@ -212,6 +213,7 @@ class _BatchDetailsScreenState extends State<BatchDetailsScreen>
         paymentId: _selectedPayment,
         deleting: _selectedPayment != null && _deletePayment,
         embedded: true,
+        enteredQuantity: _controller.enteredQuantity,
         onSaved: () async {
           _clearPayment();
           await _controller.load();
@@ -230,11 +232,6 @@ class _BatchDetailsScreenState extends State<BatchDetailsScreen>
       ),
       ('Vận chuyển', batch.deliveredBy.isEmpty ? '—' : batch.deliveredBy),
       ('Đối tác / nhà cung cấp', batch.origin.isEmpty ? '—' : batch.origin),
-      (
-        'Số lượng khai báo',
-        batch.quantity == null ? '—' : quantity(batch.quantity!),
-      ),
-      ('Sản phẩm liên kết', quantity(_controller.products.length)),
       ('Tổng tiền', money(batch.total)),
       ('Đã trả', money(batch.paid)),
       ('Còn nợ', money(batch.remaining)),
@@ -245,31 +242,105 @@ class _BatchDetailsScreenState extends State<BatchDetailsScreen>
           builder: (context, bounds) {
             final columns = bounds.maxWidth >= 640 ? 2 : 1;
             final width = (bounds.maxWidth - (columns - 1) * 20) / columns;
-            return Wrap(
-              spacing: 20,
-              runSpacing: 24,
+            Widget quantityField(String label, String value) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final field in fields)
-                  SizedBox(
-                    width: width,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          field.$1,
-                          style: const TextStyle(
-                            color: Color(0xFF6E7D83),
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        SelectableText(
-                          field.$2,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: Color(0xFF6E7D83),
+                    fontSize: 12,
                   ),
+                ),
+                const SizedBox(height: 6),
+                SelectableText(
+                  value,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ],
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 20,
+                  runSpacing: 24,
+                  children: [
+                    for (final field in fields.take(4))
+                      SizedBox(
+                        width: width,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              field.$1,
+                              style: const TextStyle(
+                                color: Color(0xFF6E7D83),
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            SelectableText(
+                              field.$2,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: quantityField(
+                        'Số lượng khai báo',
+                        batch.quantity == null
+                            ? '—'
+                            : quantity(batch.quantity!),
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: quantityField(
+                        'Số lượng đã nhập',
+                        quantity(_controller.enteredQuantity),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Wrap(
+                  spacing: 20,
+                  runSpacing: 24,
+                  children: [
+                    for (final field in fields.skip(4))
+                      SizedBox(
+                        width: width,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              field.$1,
+                              style: const TextStyle(
+                                color: Color(0xFF6E7D83),
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            SelectableText(
+                              field.$2,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ],
             );
           },

@@ -19,6 +19,7 @@ enum DashboardModule {
   openingDebt('Nợ cũ'),
   reports('Báo cáo'),
   settings('Cài đặt'),
+  employees('Nhân viên'),
   about('Giới thiệu'),
   versions('Phiên bản'),
   vehicleBrands('Hãng xe');

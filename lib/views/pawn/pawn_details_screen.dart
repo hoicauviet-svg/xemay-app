@@ -11,6 +11,8 @@ import '../widgets/app_top_bar.dart';
 import '../widgets/form_section.dart';
 import '../widgets/scrollable_data_table.dart';
 import 'pawn_payment_form.dart';
+import '../../models/printing/collection_receipt_data.dart';
+import '../printing/collection_receipt_preview_popup.dart';
 import '../printing/pawn_contract_screen.dart';
 
 class PawnDetailsScreen extends StatefulWidget {
@@ -88,7 +90,28 @@ class _PawnDetailsScreenState extends State<PawnDetailsScreen>
       ..showSnackBar(const SnackBar(content: Text('Thanh toán thành công')));
     _tabs.animateTo(1);
     await _controller.load();
+    if (!mounted) return;
+    final details = _controller.data;
+    final saved = details == null
+        ? null
+        : CollectionReceiptData.findPayment(
+            details.payments,
+            'pawn-payment-$requestId',
+          );
+    if (details == null || saved == null) return;
+    await showCollectionReceipt(
+      context,
+      CollectionReceiptData.pawn(details: details, payment: saved),
+    );
   }
+
+  Future<void> _printPayment(
+    PawnDetails details,
+    Map<String, dynamic> payment,
+  ) => showCollectionReceipt(
+    context,
+    CollectionReceiptData.pawn(details: details, payment: payment),
+  );
 
   Future<void> _editContract(bool deleting) async {
     final maintenance = widget.repository.maintenance;
@@ -325,7 +348,7 @@ class _PawnDetailsScreenState extends State<PawnDetailsScreen>
         : ScrollableDataTable(
             fixedHeader: true,
             fitWidth: true,
-            columnWidths: const [80, 140, 160, 160, 160, 100],
+            columnWidths: const [80, 140, 160, 160, 160, 140],
             columns: const [
               DataColumn(label: Text('MÃ')),
               DataColumn(label: Text('NGÀY TRẢ')),
@@ -346,14 +369,27 @@ class _PawnDetailsScreenState extends State<PawnDetailsScreen>
                     DataCell(Text(_money(p['LaiThu']))),
                     DataCell(Text(_money(p['SoTienLai']))),
                     DataCell(
-                      RecordActions(
-                        repository: widget.repository.maintenance,
-                        kind: RecordKind.pawn,
-                        id: widget.id,
-                        paymentId: p['_id'],
-                        onSelect: (deleting) =>
-                            _choosePayment(p['_id'], deleting),
-                        onChanged: _controller.load,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: ValueKey(
+                              'print-pawn-payment-${p['IdTraNoCamDo']}',
+                            ),
+                            tooltip: 'In phiếu thu',
+                            onPressed: () => _printPayment(details, p),
+                            icon: const Icon(Icons.print_outlined, size: 20),
+                          ),
+                          RecordActions(
+                            repository: widget.repository.maintenance,
+                            kind: RecordKind.pawn,
+                            id: widget.id,
+                            paymentId: p['_id'],
+                            onSelect: (deleting) =>
+                                _choosePayment(p['_id'], deleting),
+                            onChanged: _controller.load,
+                          ),
+                        ],
                       ),
                     ),
                   ],

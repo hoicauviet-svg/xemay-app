@@ -10,6 +10,8 @@ import 'support/fake_inventory_repository.dart';
 import 'support/fake_reports_repository.dart';
 import 'support/fake_sales_repository.dart';
 import 'support/fake_service_repository.dart';
+import 'support/fake_auth_repository.dart';
+import 'support/open_store_app.dart';
 
 void main() {
   testWidgets('Stock rows open the corresponding product tabs', (t) async {
@@ -19,13 +21,14 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
     await t.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         reportsRepositoryFactory: FakeReportsRepository.new,
         inventoryRepositoryFactory: FakeInventoryRepository.new,
         salesRepositoryFactory: FakeSalesRepository.new,
         serviceRepositoryFactory: FakeServiceRepository.new,
       ),
     );
-    await t.pumpAndSettle();
+    await openStoreApp(t);
     for (final e in {'Xe mới': 0, 'Xe cũ': 1, 'Phụ tùng': 2}.entries) {
       await t.tap(find.text('Báo cáo').first);
       await t.pumpAndSettle();

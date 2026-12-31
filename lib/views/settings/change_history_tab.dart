@@ -86,7 +86,7 @@ class _ChangeHistoryTabState extends State<ChangeHistoryTab> {
                   onChanged: _searchChanged,
                   decoration: const InputDecoration(
                     hintText:
-                        'Tìm theo đối tượng, nội dung, máy hoặc mã yêu cầu…',
+                        'Tìm theo người thực hiện, đối tượng, nội dung, máy hoặc mã yêu cầu…',
                     prefixIcon: Icon(Icons.search, size: 20),
                     isDense: true,
                   ),
@@ -137,9 +137,10 @@ class _ChangeHistoryTabState extends State<ChangeHistoryTab> {
     return ScrollableDataTable(
       fixedHeader: true,
       fitWidth: true,
-      columnWidths: const [140, 150, 140, 90, 360, 180],
+      columnWidths: const [140, 160, 150, 140, 90, 300, 160],
       columns: const [
         DataColumn(label: Text('THỜI GIAN')),
+        DataColumn(label: Text('NGƯỜI THỰC HIỆN')),
         DataColumn(label: Text('HÀNH ĐỘNG')),
         DataColumn(label: Text('LOẠI')),
         DataColumn(label: Text('ĐỐI TƯỢNG')),
@@ -152,12 +153,19 @@ class _ChangeHistoryTabState extends State<ChangeHistoryTab> {
             onSelectChanged: (_) => _showDetails(entry),
             cells: [
               DataCell(Text(_time(entry.at))),
+              DataCell(
+                Text(
+                  entry.actor.isEmpty ? '—' : entry.actor,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               DataCell(Text(_actionLabel(entry.action))),
               DataCell(Text(ChangeHistory.kindLabel(entry.kind))),
               DataCell(Text('#${entry.parentId ?? ''}')),
               DataCell(
                 SizedBox(
-                  width: 340,
+                  width: 280,
                   child: Text(
                     entry.summary.isEmpty ? '—' : entry.summary,
                     maxLines: 2,
@@ -204,6 +212,7 @@ class _ChangeHistoryTabState extends State<ChangeHistoryTab> {
         child: ListView(
           children: [
             _field('Thời gian', _time(entry.at)),
+            _field('Người thực hiện', entry.actor),
             _field('Hành động', _actionLabel(entry.action)),
             _field('Loại', ChangeHistory.kindLabel(entry.kind)),
             _field('Đối tượng', '#${entry.parentId ?? ''}'),
@@ -240,7 +249,7 @@ class _ChangeHistoryTabState extends State<ChangeHistoryTab> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 120,
+          width: 140,
           child: Text(label, style: const TextStyle(color: _muted)),
         ),
         Expanded(child: SelectableText(value.isEmpty ? '—' : value)),

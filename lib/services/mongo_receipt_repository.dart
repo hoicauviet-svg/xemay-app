@@ -62,6 +62,54 @@ class MongoReceiptRepository implements ReceiptRepository {
   }
 
   @override
+  Future<List<DuplicateVehicleMatch>> findDuplicateIdentities({
+    required Iterable<String> frames,
+    required Iterable<String> engines,
+  }) async {
+    final frameValues = {
+      for (final value in frames)
+        if (value.trim().isNotEmpty) value.trim(),
+    };
+    final engineValues = {
+      for (final value in engines)
+        if (value.trim().isNotEmpty) value.trim(),
+    };
+    if (frameValues.isEmpty && engineValues.isEmpty) return const [];
+    await _connect();
+    Map<String, dynamic> exact(String value) => {
+      r'$regex': '^\\s*${RegExp.escape(value)}\\s*\$',
+      r'$options': 'i',
+    };
+    final rows = await _db.collection('XeMoi').find({
+      r'$or': [
+        for (final frame in frameValues) {'SoKhung': exact(frame)},
+        for (final engine in engineValues) {'SoMay': exact(engine)},
+      ],
+    }).toList();
+    if (rows.isEmpty) return const [];
+    final vehicleIds = [
+      for (final row in rows)
+        if (row['IdXe'] != null) row['IdXe'],
+    ];
+    final vehicles = vehicleIds.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : await _db.collection('Xe').find({
+            'IdXe': {r'$in': vehicleIds},
+            'DaXoa': {r'$ne': true},
+          }).toList();
+    final live = {for (final vehicle in vehicles) vehicle['IdXe']: vehicle};
+    return [
+      for (final row in rows)
+        if (live.containsKey(row['IdXe']))
+          DuplicateVehicleMatch(
+            frameNumber: row['SoKhung']?.toString() ?? '',
+            engineNumber: row['SoMay']?.toString() ?? '',
+            vehicleId: (row['IdXe'] as num?)?.toInt(),
+          ),
+    ];
+  }
+
+  @override
   Future<void> save(ReceiptPreview receipt, String requestId) async {
     await recoverPending();
     final journal = _db.collection('GiaoDichNhapHang');
@@ -201,6 +249,9 @@ class MongoReceiptRepository implements ReceiptRepository {
         'ExtensionCollection': receipt.type == ReceiptProductType.newVehicle
             ? 'XeMoi'
             : 'XeCu',
+        'DeclaredQuantity': receipt.batchId != null
+            ? receipt.declaredQuantity
+            : null,
         'Header': receipt.batchId != null
             ? null
             : {
@@ -326,6 +377,18 @@ class MongoReceiptRepository implements ReceiptRepository {
       await _insert(
         'NhapHang',
         Map<String, dynamic>.from(plan['Header'] as Map),
+      );
+    }
+    if (plan['DeclaredQuantity'] is num) {
+      await _checked(
+        _db
+            .collection('NhapHang')
+            .updateOne(
+              {'IdNhapHang': batchId},
+              {
+                r'$set': {'SoLuong': (plan['DeclaredQuantity'] as num).toInt()},
+              },
+            ),
       );
     }
     if (plan['InitialPayment'] != null) {

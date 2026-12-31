@@ -11,6 +11,8 @@ import '../../core/formatters/inventory_formatters.dart';
 import '../../models/orders/order_details.dart';
 import '../../models/repositories/order_repository.dart';
 import '../../services/mongo_order_repository.dart';
+import '../../models/printing/collection_receipt_data.dart';
+import '../printing/collection_receipt_preview_popup.dart';
 import '../widgets/app_top_bar.dart';
 import '../widgets/form_section.dart';
 import '../sales/sales_order_preview_popup.dart';
@@ -113,7 +115,36 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen>
     ).showSnackBar(const SnackBar(content: Text('Thanh toán thành công')));
     _tabs.animateTo(2);
     await _controller.load();
+    if (!mounted) return;
+    final order = _controller.data;
+    final payment = order == null
+        ? null
+        : CollectionReceiptData.findPayment(
+            order.payments,
+            'order-payment-$id',
+          );
+    if (order == null || payment == null) return;
+    await showCollectionReceipt(
+      context,
+      CollectionReceiptData.order(
+        orderId: widget.orderId,
+        order: order,
+        payment: payment,
+      ),
+    );
   }
+
+  Future<void> _printPayment(
+    OrderDetails order,
+    Map<String, dynamic> payment,
+  ) => showCollectionReceipt(
+    context,
+    CollectionReceiptData.order(
+      orderId: widget.orderId,
+      order: order,
+      payment: payment,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -447,14 +478,27 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen>
                     DataCell(Text(_money(p['SoCoNo']))),
                     DataCell(Text(_value(p['GhiChu']))),
                     DataCell(
-                      RecordActions(
-                        repository: _controller.repository.maintenance,
-                        kind: RecordKind.order,
-                        id: widget.orderId,
-                        paymentId: p['_id'],
-                        onSelect: (deleting) =>
-                            _choosePayment(p['_id'], deleting),
-                        onChanged: _controller.load,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: ValueKey(
+                              'print-order-payment-${p['IdTraNo']}',
+                            ),
+                            tooltip: 'In phiếu thu',
+                            onPressed: () => _printPayment(order, p),
+                            icon: const Icon(Icons.print_outlined, size: 20),
+                          ),
+                          RecordActions(
+                            repository: _controller.repository.maintenance,
+                            kind: RecordKind.order,
+                            id: widget.orderId,
+                            paymentId: p['_id'],
+                            onSelect: (deleting) =>
+                                _choosePayment(p['_id'], deleting),
+                            onChanged: _controller.load,
+                          ),
+                        ],
                       ),
                     ),
                   ],

@@ -10,6 +10,12 @@ class ChangeHistoryEntry {
   String get source => '${raw['Source'] ?? ''}';
   String get summary => '${raw['Summary'] ?? ''}';
   String get machine => '${raw['Machine'] ?? ''}';
+  String get actor {
+    final name = '${raw['NguoiThucHien'] ?? ''}'.trim();
+    if (name.isNotEmpty) return name;
+    return '${raw['TenDangNhapThucHien'] ?? ''}'.trim();
+  }
+
   String get platform => '${raw['Platform'] ?? ''}';
   String get appVersion => '${raw['AppVersion'] ?? ''}';
   Map<String, dynamic>? get before => raw['Before'] is Map

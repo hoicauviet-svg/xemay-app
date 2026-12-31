@@ -9,6 +9,8 @@ import 'package:xemay_app/views/pawn/pawn_tab.dart';
 import 'package:xemay_app/views/printing/pawn_contract_screen.dart';
 import 'support/fake_customer_repository.dart';
 import 'support/fake_sales_repository.dart';
+import 'support/fake_auth_repository.dart';
+import 'support/open_store_app.dart';
 
 class _Repository extends PawnRepository {
   Map<String, dynamic>? saved;
@@ -232,11 +234,13 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       StoreApp(
+        authRepositoryFactory: FakeAuthRepository.signedInAdmin,
         salesRepositoryFactory: FakeSalesRepository.new,
         customerRepositoryFactory: FakeCustomerRepository.new,
         pawnRepositoryFactory: _Repository.new,
       ),
     );
+    await openStoreApp(tester);
     await tester.tap(find.text('Cầm đồ').first);
     await tester.pumpAndSettle();
     expect(find.byType(PawnTab), findsOneWidget);

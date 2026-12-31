@@ -2,6 +2,7 @@ import 'package:mongo_dart/mongo_dart.dart';
 
 import '../models/maintenance/record_maintenance.dart';
 import 'mongo_record_maintenance.dart';
+import 'staff_actor.dart';
 
 const costCollections = ['Xe', 'SanPham', 'ChiTietNhapHang'];
 
@@ -94,15 +95,18 @@ String _repairKey(Db db) => '${db.databaseName}|${db.uriList.join('|')}';
 Future<void> repairStuckCostDeletes(Db db) {
   final key = _repairKey(db);
   if (_repaired.contains(key)) return Future.value();
-  return _repairs.putIfAbsent(key, () async {
-    try {
-      if (await _repair(db)) _repaired.add(key);
-    } catch (_) {
-      // The next open tries again. A failed repair must not block the screen.
-    } finally {
-      _repairs.remove(key);
-    }
-  });
+  return _repairs.putIfAbsent(
+    key,
+    () => StaffActor.withoutRecording(() async {
+      try {
+        if (await _repair(db)) _repaired.add(key);
+      } catch (_) {
+        // The next open tries again. A failed repair must not block the screen.
+      } finally {
+        _repairs.remove(key);
+      }
+    }),
+  );
 }
 
 Future<void> refreshCostCollectionValidators(Db db) async {

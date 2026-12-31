@@ -4,6 +4,7 @@ import 'package:mongo_dart/mongo_dart.dart';
 
 import '../core/config/database_config.dart';
 import 'mongo_sync_journal.dart';
+import 'staff_actor.dart';
 
 /// Raised when a repair script cannot be parsed or points at the wrong data.
 class DatabaseFixFormatException implements Exception {
@@ -727,6 +728,7 @@ class DatabaseFixService implements DatabaseFixRunner {
       await db.collection('_fix_history').insertOne({
         '_id': ObjectId(),
         'Date': DateTime.now().toUtc(),
+        ...StaffActor.historyFields(),
         'Ok': ok,
         'Description': plan.description,
         'Operations': plan.operations.length,

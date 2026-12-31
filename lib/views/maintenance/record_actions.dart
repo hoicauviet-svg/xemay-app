@@ -72,6 +72,7 @@ class RecordEditor extends StatefulWidget {
     this.onSaved,
     this.onDeleted,
     this.onCancel,
+    this.enteredQuantity,
   });
   final bool embedded;
   final Future<void> Function()? onSaved;
@@ -81,6 +82,7 @@ class RecordEditor extends StatefulWidget {
   final int id;
   final dynamic paymentId;
   final bool deleting;
+  final int? enteredQuantity;
   @override
   State<RecordEditor> createState() => _RecordEditorState();
 }
@@ -100,6 +102,10 @@ class _RecordEditorState extends State<RecordEditor> {
   String _request = ObjectId().oid;
   bool get isPayment => widget.paymentId != null;
   bool get incoming => widget.kind == RecordKind.batch;
+  int get _enteredFromLines => _lines.fold<int>(
+    0,
+    (sum, line) => sum + ((line['SoLuong'] as num?)?.round() ?? 0),
+  );
   String get principal => switch (widget.kind) {
     RecordKind.order => 'SotienTra',
     RecordKind.batch => 'SoTienTra',
@@ -776,9 +782,7 @@ class _RecordEditorState extends State<RecordEditor> {
                                           (category['_id'] ==
                                                   _draft['IdDanhMuc'] ||
                                               !CashCategory.automaticIds
-                                                  .contains(
-                                                    category['_id'],
-                                                  )))
+                                                  .contains(category['_id'])))
                                         DropdownMenuItem(
                                           value: category['_id'] as String,
                                           child: Text(
@@ -837,10 +841,34 @@ class _RecordEditorState extends State<RecordEditor> {
                                         _draft['IdVanChuyen'] = id,
                                   ),
                                   const SizedBox(height: 16),
-                                  input(
-                                    'SoLuong',
-                                    'Số lượng khai báo',
-                                    numeric: true,
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: input(
+                                          'SoLuong',
+                                          'Số lượng khai báo',
+                                          numeric: true,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 16),
+                                      Expanded(
+                                        child: TextFormField(
+                                          key: ValueKey(
+                                            'batch-entered-${widget.enteredQuantity ?? _enteredFromLines}',
+                                          ),
+                                          enabled: false,
+                                          initialValue:
+                                              '${widget.enteredQuantity ?? _enteredFromLines}',
+                                          decoration: const InputDecoration(
+                                            labelText: 'Số lượng đã nhập',
+                                            floatingLabelBehavior:
+                                                FloatingLabelBehavior.always,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   const SizedBox(height: 16),
                                   input(
